@@ -1,0 +1,175 @@
+
+===== ClientLayout.tsx =====
+import React, { useState } from 'react';
+import { Outlet, NavLink, useNavigate } from 'react-router';
+import { useAuth } from '../../context/AuthContext';
+import amSwimLogo from 'figma:asset/8a4042ba19115cec515629b3fa2c7d21e1169543.png';
+import { Home, CreditCard, Calendar, TrendingUp, MessageSquare, ShoppingBag, LogOut, Menu, X } from 'lucide-react';
+
+const navItems = [
+  { label: 'الرئيسية', icon: Home, path: '/client' },
+  { label: 'اشتراكي', icon: CreditCard, path: '/client/subscription' },
+  { label: 'جدولي', icon: Calendar, path: '/client/schedule' },
+  { label: 'تقدمي', icon: TrendingUp, path: '/client/progress' },
+  { label: 'الرسائل', icon: MessageSquare, path: '/client/messages' },
+  { label: 'المتجر', icon: ShoppingBag, path: '/client/store' },
+];
+
+export default function ClientLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <div className="min-h-screen bg-slate-950" dir="rtl">
+      {/* Mobile header */}
+      <header className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center gap-3 sticky top-0 z-20">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-white rounded-lg overflow-hidden">
+            <img src={amSwimLogo} alt="AM SWIM" className="w-full h-full object-contain" />
+          </div>
+          <span className="text-white font-bold text-sm">AM SWIM</span>
+        </div>
+        <div className="mr-auto flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-1.5">
+            <div className="w-6 h-6 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center">
+              <span className="text-white text-xs">م</span>
+            </div>
+            <span className="text-white text-sm hidden sm:block">{user?.name}</span>
+          </div>
+          <button onClick={() => { logout(); navigate('/'); }} className="w-8 h-8 bg-slate-800 rounded-lg flex items-center justify-center text-gray-400 hover:text-red-400">
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main content */}
+      <main className="pb-20 lg:pb-6 lg:mr-56 p-4 lg:p-6 overflow-auto min-h-[calc(100vh-60px)]">
+        <Outlet />
+      </main>
+
+      {/* Bottom nav (mobile) */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-20 lg:hidden">
+        <div className="flex items-center justify-around px-2 py-2">
+          {navItems.slice(0, 5).map(item => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/client'}
+              className={({ isActive }) => `flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-all ${isActive ? 'text-cyan-400' : 'text-gray-500'}`}
+            >
+              <item.icon className="w-5 h-5" />
+              <span className="text-xs">{item.label}</span>
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+
+      {/* Sidebar (desktop) */}
+      <aside className="hidden lg:flex fixed top-0 right-0 h-full w-56 bg-slate-900 border-l border-slate-800 flex-col z-30">
+        <div className="p-4 border-b border-slate-800 flex items-center gap-3">
+          <div className="w-9 h-9 bg-white rounded-xl overflow-hidden">
+            <img src={amSwimLogo} alt="AM SWIM" className="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div className="text-white font-bold text-sm">AM SWIM</div>
+            <div className="text-cyan-400 text-xs">بوابة المتدرب</div>
+          </div>
+        </div>
+        <nav className="flex-1 p-3 space-y-1">
+          {navItems.map(item => (
+            <NavLink key={item.path} to={item.path} end={item.path === '/client'}
+              className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${isActive ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' : 'text-gray-400 hover:bg-slate-800 hover:text-white'}`}>
+              <item.icon className="w-4 h-4" />{item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="p-3 border-t border-slate-800">
+          <button onClick={() => { logout(); navigate('/'); }} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10">
+            <LogOut className="w-4 h-4" /> تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+===== ClientMessages.tsx =====
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { messages as allMessages } from '../../data/mockData';
+import { Send, MessageSquare } from 'lucide-react';
+
+export default function ClientMessages() {
+  const { user } = useAuth();
+  const memberId = user?.memberId || 'm1';
+  const [msgs, setMsgs] = useState(allMessages.filter(m => m.toId === memberId || m.toId === 'all' || m.fromId === memberId));
+  const [newMsg, setNewMsg] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const handleSend = () => {
+    if (!newMsg.trim()) return;
+    setMsgs(prev => [...prev, {
+      id: 'msg' + Date.now(), fromId: memberId, fromName: user?.name || 'متدرب',
+      toId: 'admin', toName: 'الإدارة', content: newMsg, date: '2025-02-22 ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      read: false, type: 'direct',
+    }]);
+    setNewMsg('');
+    setSent(true);
+    setTimeout(() => setSent(false), 2000);
+  };
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-white text-xl font-bold">الرسائل</h1>
+
+      {/* Messages */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="divide-y divide-slate-800">
+          {msgs.length > 0 ? msgs.map(msg => (
+            <div key={msg.id} className={`p-4 ${!msg.read && msg.fromId !== memberId ? 'bg-cyan-500/5' : ''}`}>
+              <div className="flex items-start gap-3">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${msg.fromId === 'admin' ? 'bg-red-500/20 text-red-400' : msg.type === 'broadcast' ? 'bg-purple-500/20 text-purple-400' : 'bg-cyan-500/20 text-cyan-400'}`}>
+                  {msg.fromId === 'admin' ? '🏊' : msg.type === 'broadcast' ? '📢' : '✉️'}
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-white text-sm font-medium">
+                      {msg.fromId === memberId ? `أنت → ${msg.toName}` : msg.fromName}
+                    </span>
+                    {!msg.read && msg.fromId !== memberId && <span className="w-2 h-2 bg-cyan-400 rounded-full" />}
+                  </div>
+                  <p className="text-gray-300 text-sm leading-relaxed">{msg.content}</p>
+                  <p className="text-gray-600 text-xs mt-1">{msg.date}</p>
+                </div>
+              </div>
+            </div>
+          )) : (
+            <div className="text-center py-12 text-gray-500">
+              <MessageSquare className="w-10 h-10 mx-auto mb-2 opacity-30" />
+              <p>لا توجد رسائل</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Send message */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h3 className="text-white font-bold mb-3">إرسال رسالة للإدارة</h3>
+        {sent && <div className="mb-3 p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">✓ تم إرسال رسالتك</div>}
+        <div className="flex gap-3">
+          <textarea
+            value={newMsg}
+            onChange={e => setNewMsg(e.target.value)}
+            placeholder="اكتب رسالتك هنا..."
+            rows={3}
+            className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-cyan-500 resize-none"
+          />
+        </div>
+        <button onClick={handleSend} className="mt-3 flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all">
+          <Send className="w-4 h-4" /> إرسال
+        </button>
+      </div>
+    </div>
+  );
+}

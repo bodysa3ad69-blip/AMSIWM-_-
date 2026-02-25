@@ -1,0 +1,505 @@
+
+===== FinancialPage.tsx =====
+import React, { useState } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { TrendingUp, TrendingDown, DollarSign, Plus, Download, Filter } from 'lucide-react';
+import { financialRecords, branches, monthlyGrowth } from '../../data/mockData';
+import { toast } from 'sonner';
+
+const categoryColors: Record<string, string> = {
+  'اشتراكات': 'bg-cyan-500/20 text-cyan-400',
+  'متجر': 'bg-violet-500/20 text-violet-400',
+  'رواتب': 'bg-red-500/20 text-red-400',
+  'إيجار': 'bg-amber-500/20 text-amber-400',
+  'مستلزمات': 'bg-orange-500/20 text-orange-400',
+  'صيانة': 'bg-pink-500/20 text-pink-400',
+};
+
+const monthlyFinancial = monthlyGrowth.map(m => ({
+  month: m.month,
+  income: m.revenue,
+  expense: Math.round(m.revenue * 0.55),
+  profit: Math.round(m.revenue * 0.45),
+}));
+
+export default function FinancialPage() {
+  const [branchFilter, setBranchFilter] = useState('الكل');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newRecord, setNewRecord] = useState({ type: 'income', category: 'اشتراكات', amount: '', description: '', paymentMethod: 'cash', date: '' });
+
+  const filtered = financialRecords.filter(r => {
+    const matchBranch = branchFilter === 'الكل' || r.branchId === branchFilter;
+    const matchType = typeFilter === 'all' || r.type === typeFilter;
+    return matchBranch && matchType;
+  });
+
+  const totalIncome = financialRecords.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+  const totalExpense = financialRecords.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+  const netProfit = totalIncome - totalExpense;
+
+  const incomeByCategory = financialRecords.filter(r => r.type === 'income').reduce((acc, r) => {
+    acc[r.category] = (acc[r.category] || 0) + r.amount;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const expenseByCategory = financialRecords.filter(r => r.type === 'expense').reduce((acc, r) => {
+    acc[r.category] = (acc[r.category] || 0) + r.amount;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const chartData = Object.keys({...incomeByCategory, ...expenseByCategory}).map(cat => ({
+    name: cat,
+    income: incomeByCategory[cat] || 0,
+    expense: expenseByCategory[cat] || 0,
+  }));
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">الإدارة المالية</h1>
+          <p className="text-gray-400 mt-1">فبراير 2025</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => toast.info('تصدير التقرير المالي...')} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-gray-300 px-4 py-2 rounded-xl text-sm transition-all">
+            <Download className="w-4 h-4" /> تصدير Excel
+          </button>
+          <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+            <Plus className="w-4 h-4" /> إضافة سجل
+          </button>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <TrendingUp className="w-5 h-5 text-emerald-400" />
+            <span className="text-gray-400 text-sm">إجمالي الإيرادات</span>
+          </div>
+          <div className="text-3xl font-bold text-emerald-400">{totalIncome.toLocaleString()}</div>
+          <div className="text-gray-500 text-sm">جنيه مصري</div>
+        </div>
+        <div className="bg-slate-900 border border-red-500/30 rounded-2xl p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <TrendingDown className="w-5 h-5 text-red-400" />
+            <span className="text-gray-400 text-sm">إجمالي المصروفات</span>
+          </div>
+          <div className="text-3xl font-bold text-red-400">{totalExpense.toLocaleString()}</div>
+          <div className="text-gray-500 text-sm">جنيه مصري</div>
+        </div>
+        <div className={`bg-slate-900 border rounded-2xl p-5 ${netProfit >= 0 ? 'border-cyan-500/30' : 'border-red-500/30'}`}>
+          <div className="flex items-center gap-2 mb-2">
+            <DollarSign className={`w-5 h-5 ${netProfit >= 0 ? 'text-cyan-400' : 'text-red-400'}`} />
+            <span className="text-gray-400 text-sm">صافي الربح</span>
+          </div>
+          <div className={`text-3xl font-bold ${netProfit >= 0 ? 'text-cyan-400' : 'text-red-400'}`}>{netProfit.toLocaleString()}</div>
+          <div className="text-gray-500 text-sm">جنيه مصري</div>
+        </div>
+      </div>
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">الإيرادات والمصروفات الشهرية</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={monthlyFinancial}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <XAxis dataKey="month" stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+              <YAxis stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+              <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }} />
+              <Line type="monotone" dataKey="income" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
+              <Line type="monotone" dataKey="expense" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
+              <Line type="monotone" dataKey="profit" stroke="#0ea5e9" strokeWidth={2} name="الربح" dot={false} strokeDasharray="5 5" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">توزيع حسب الفئة</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <XAxis dataKey="name" stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 10 }} />
+              <YAxis stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 10 }} />
+              <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }} />
+              <Bar dataKey="income" fill="#10b981" name="إيرادات" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expense" fill="#ef4444" name="مصروفات" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Filters & Records */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div className="flex flex-col sm:flex-row gap-3 mb-4">
+          <div className="flex gap-2">
+            {(['all', 'income', 'expense'] as const).map(t => (
+              <button key={t} onClick={() => setTypeFilter(t)}
+                className={`px-3 py-2 rounded-xl text-sm transition-all ${typeFilter === t ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-gray-400 hover:text-white'}`}>
+                {t === 'all' ? 'الكل' : t === 'income' ? 'إيرادات' : 'مصروفات'}
+              </button>
+            ))}
+          </div>
+          <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none mr-auto">
+            <option value="الكل">كل الفروع</option>
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-800">
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">التاريخ</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">النوع</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الفئة</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الوصف</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">المبلغ</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">طريقة الدفع</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {filtered.map(record => (
+                <tr key={record.id} className="hover:bg-slate-800/50 transition-colors">
+                  <td className="px-4 py-3 text-gray-400 text-sm">{record.date}</td>
+                  <td className="px-4 py-3">
+                    <span className={`text-xs px-2 py-1 rounded-full ${record.type === 'income' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                      {record.type === 'income' ? 'إيراد' : 'مصروف'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`text-xs px-2 py-1 rounded-full ${categoryColors[record.category] || 'bg-slate-700 text-gray-400'}`}>{record.category}</span>
+                  </td>
+                  <td className="px-4 py-3 text-gray-300 text-sm">{record.description}</td>
+                  <td className={`px-4 py-3 font-bold text-sm ${record.type === 'income' ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {record.type === 'income' ? '+' : '-'}{record.amount.toLocaleString()} ج
+                  </td>
+                  <td className="px-4 py-3 text-gray-400 text-sm">
+                    {record.paymentMethod === 'cash' ? '💵 نقدي' : record.paymentMethod === 'card' ? '💳 كارت' : '🏦 تحويل'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Branch Financial Summary */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h3 className="text-white font-bold mb-4">ملخص مالي لكل فرع</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {branches.map(branch => {
+            const inc = financialRecords.filter(r => r.branchId === branch.id && r.type === 'income').reduce((s, r) => s + r.amount, 0);
+            const exp = financialRecords.filter(r => r.branchId === branch.id && r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+            return (
+              <div key={branch.id} className="bg-slate-800 rounded-xl p-4">
+                <div className="text-white font-medium mb-3">{branch.name}</div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">الإيرادات</span>
+                    <span className="text-emerald-400">{inc.toLocaleString()} ج</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">المصروفات</span>
+                    <span className="text-red-400">{exp.toLocaleString()} ج</span>
+                  </div>
+                  <div className="border-t border-slate-700 pt-2 flex justify-between text-sm">
+                    <span className="text-gray-400">الصافي</span>
+                    <span className={`font-bold ${(inc - exp) >= 0 ? 'text-cyan-400' : 'text-red-400'}`}>{(inc - exp).toLocaleString()} ج</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Add Record Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowAddModal(false)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <h2 className="text-white text-xl font-bold mb-6">إضافة سجل مالي</h2>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                {(['income', 'expense'] as const).map(t => (
+                  <button key={t} onClick={() => setNewRecord({...newRecord, type: t})}
+                    className={`flex-1 py-2 rounded-xl text-sm transition-all ${newRecord.type === t ? (t === 'income' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white') : 'bg-slate-800 text-gray-400'}`}>
+                    {t === 'income' ? 'إيراد' : 'مصروف'}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الفئة</label>
+                <select value={newRecord.category} onChange={e => setNewRecord({...newRecord, category: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {(newRecord.type === 'income' ? ['اشتراكات', 'متجر', 'أخرى'] : ['رواتب', 'إيجار', 'مستلزمات', 'صيانة', 'أخرى']).map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">المبلغ (ج)</label>
+                <input type="number" value={newRecord.amount} onChange={e => setNewRecord({...newRecord, amount: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الوصف</label>
+                <input type="text" value={newRecord.description} onChange={e => setNewRecord({...newRecord, description: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">التاريخ</label>
+                <input type="date" value={newRecord.date} onChange={e => setNewRecord({...newRecord, date: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">طريقة الدفع</label>
+                <select value={newRecord.paymentMethod} onChange={e => setNewRecord({...newRecord, paymentMethod: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  <option value="cash">نقدي</option>
+                  <option value="card">كارت</option>
+                  <option value="transfer">تحويل بنكي</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => { toast.success('تم إضافة السجل المالي'); setShowAddModal(false); }} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-medium transition-all">حفظ</button>
+              <button onClick={() => setShowAddModal(false)} className="flex-1 bg-slate-800 text-gray-300 py-2.5 rounded-xl transition-all">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+===== MemberProfile.tsx =====
+import React, { useState } from 'react';
+import { useParams, useNavigate } from 'react-router';
+import { ChevronRight, QrCode, Calendar, Star, Edit, MessageSquare, Package } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { members, subscriptions, attendanceRecords, skills, memberSkills, packages, coaches } from '../../data/mockData';
+
+export default function MemberProfile() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<'overview' | 'attendance' | 'skills' | 'financial'>('overview');
+
+  const member = members.find(m => m.id === id);
+  if (!member) return <div className="text-white p-8">المتدرب غير موجود</div>;
+
+  const sub = subscriptions.find(s => s.id === member.subscriptionId);
+  const pkg = packages.find(p => p.id === sub?.packageId);
+  const coach = coaches.find(c => c.id === sub?.coachId);
+  const memberAttendance = attendanceRecords.filter(a => a.memberId === id);
+  const mSkills = memberSkills.filter(ms => ms.memberId === id);
+  const acquiredSkills = mSkills.filter(ms => ms.acquired).length;
+  const totalSkillsForLevel = skills.filter(s => s.level === member.level).length;
+  const progress = totalSkillsForLevel > 0 ? Math.round((acquiredSkills / totalSkillsForLevel) * 100) : 0;
+
+  const statusColor = (s?: string) => s === 'active' ? 'text-emerald-400' : s === 'expired' ? 'text-red-400' : 'text-blue-400';
+  const statusLabel = (s?: string) => s === 'active' ? 'نشط' : s === 'expired' ? 'منتهي' : s === 'frozen' ? 'مجمد' : '-';
+
+  return (
+    <div className="space-y-5" dir="rtl">
+      <button onClick={() => navigate('/admin/members')} className="flex items-center gap-2 text-gray-400 hover:text-white text-sm transition-colors">
+        <ChevronRight className="w-4 h-4" /> عودة للمتدربين
+      </button>
+
+      {/* Profile header */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex items-start gap-4 flex-1">
+            <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl">
+              {member.avatar}
+            </div>
+            <div>
+              <h2 className="text-white text-xl font-bold">{member.name}</h2>
+              <p className="text-cyan-400 font-mono text-sm mt-0.5">{member.memberNumber}</p>
+              <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-400">
+                <span>📞 {member.phone}</span>
+                <span>📧 {member.email}</span>
+                <span>🎂 {member.age} سنة</span>
+                <span>📅 انضم: {member.joinDate}</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-2">
+            <div className="bg-white p-2 rounded-xl">
+              <QRCodeSVG value={`AMSWIM:${member.memberNumber}:${member.id}`} size={80} />
+            </div>
+            <span className="text-gray-500 text-xs">QR الحضور</span>
+          </div>
+        </div>
+
+        {/* Quick stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-800">
+          <div className="text-center">
+            <p className="text-cyan-400 text-xl font-bold">{member.level}</p>
+            <p className="text-gray-400 text-xs">المستوى</p>
+          </div>
+          <div className="text-center">
+            <p className={`text-xl font-bold ${statusColor(sub?.status)}`}>{statusLabel(sub?.status)}</p>
+            <p className="text-gray-400 text-xs">الاشتراك</p>
+          </div>
+          <div className="text-center">
+            <p className="text-white text-xl font-bold">{memberAttendance.filter(a => a.status === 'present').length}</p>
+            <p className="text-gray-400 text-xs">جلسات حضر</p>
+          </div>
+          <div className="text-center">
+            <p className="text-white text-xl font-bold">{acquiredSkills}/{mSkills.length}</p>
+            <p className="text-gray-400 text-xs">مهارات مكتسبة</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit">
+        {[['overview', 'نظرة عامة'], ['attendance', 'الحضور'], ['skills', 'المهارات'], ['financial', 'المالية']].map(([t, l]) => (
+          <button key={t} onClick={() => setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {tab === 'overview' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Subscription */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">بيانات الاشتراك</h3>
+            {sub ? (
+              <div className="space-y-3">
+                <div className="flex justify-between"><span className="text-gray-400">الباقة</span><span className="text-white">{pkg?.nameAr}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">المدرب</span><span className="text-white">{coach?.name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">تاريخ البداية</span><span className="text-white">{sub.startDate}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">تاريخ الانتهاء</span><span className="text-white">{sub.endDate}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">الحصص المستخدمة</span><span className="text-white">{sub.sessionsUsed}/{sub.totalSessions}</span></div>
+                <div className="w-full bg-slate-800 rounded-full h-2 mt-2">
+                  <div className="bg-cyan-500 h-2 rounded-full" style={{ width: `${(sub.sessionsUsed / sub.totalSessions) * 100}%` }} />
+                </div>
+                <div className="flex justify-between text-sm pt-2 border-t border-slate-800">
+                  <span className="text-gray-400">المدفوع</span>
+                  <span className="text-emerald-400 font-bold">{sub.amountPaid} ج.م / {sub.totalAmount} ج.م</span>
+                </div>
+                {sub.amountPaid < sub.totalAmount && (
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-300 text-sm">
+                    ⚠️ متبقي: {sub.totalAmount - sub.amountPaid} ج.م
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-6 text-gray-500">لا يوجد اشتراك نشط</div>
+            )}
+          </div>
+
+          {/* Progress */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">التقدم والمستوى</h3>
+            <div className="mb-4">
+              <div className="flex justify-between mb-2">
+                <span className="text-gray-400 text-sm">تقدم المستوى</span>
+                <span className="text-cyan-400 font-bold">{progress}%</span>
+              </div>
+              <div className="w-full bg-slate-800 rounded-full h-3">
+                <div className="bg-gradient-to-l from-cyan-500 to-blue-600 h-3 rounded-full transition-all" style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              {mSkills.map(ms => {
+                const skill = skills.find(s => s.id === ms.skillId);
+                if (!skill) return null;
+                return (
+                  <div key={ms.skillId} className="flex items-center gap-3 p-2 rounded-lg bg-slate-800/50">
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs ${ms.acquired ? 'bg-emerald-500' : 'bg-slate-700'}`}>
+                      {ms.acquired ? '✓' : '○'}
+                    </div>
+                    <span className={`text-sm ${ms.acquired ? 'text-white' : 'text-gray-500'}`}>{skill.nameAr}</span>
+                    {ms.date && <span className="text-gray-500 text-xs mr-auto">{ms.date}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'attendance' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div className="p-5 border-b border-slate-800">
+            <h3 className="text-white font-bold">سجل الحضور</h3>
+            <p className="text-gray-400 text-sm mt-1">
+              حضر: {memberAttendance.filter(a => a.status === 'present').length} |
+              غاب: {memberAttendance.filter(a => a.status === 'absent').length} |
+              متأخر: {memberAttendance.filter(a => a.status === 'late').length}
+            </p>
+          </div>
+          <div className="divide-y divide-slate-800">
+            {memberAttendance.length > 0 ? memberAttendance.map(rec => (
+              <div key={rec.id} className="px-5 py-3 flex items-center gap-4">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${
+                  rec.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' :
+                  rec.status === 'late' ? 'bg-amber-500/20 text-amber-400' :
+                  'bg-red-500/20 text-red-400'
+                }`}>
+                  {rec.status === 'present' ? '✓' : rec.status === 'late' ? '⏱' : '✗'}
+                </div>
+                <div className="flex-1">
+                  <p className="text-white text-sm">{rec.sessionType}</p>
+                  <p className="text-gray-500 text-xs">{rec.date} — {rec.time}</p>
+                </div>
+                <span className={`text-xs px-2 py-1 rounded-lg ${rec.checkedBy === 'qr' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-600/20 text-gray-400'}`}>
+                  {rec.checkedBy === 'qr' ? 'QR' : 'يدوي'}
+                </span>
+              </div>
+            )) : (
+              <div className="text-center py-8 text-gray-500">لا يوجد سجل حضور</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'skills' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">المهارات المكتسبة</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {skills.map(skill => {
+              const ms = mSkills.find(ms => ms.skillId === skill.id);
+              return (
+                <div key={skill.id} className={`p-4 rounded-xl border ${ms?.acquired ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-slate-700 bg-slate-800/30'}`}>
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm flex-shrink-0 ${ms?.acquired ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-700 text-gray-500'}`}>
+                      {ms?.acquired ? '✓' : '○'}
+                    </div>
+                    <div>
+                      <p className={`text-sm font-medium ${ms?.acquired ? 'text-white' : 'text-gray-400'}`}>{skill.nameAr}</p>
+                      <p className="text-gray-500 text-xs">{skill.level} — {skill.category}</p>
+                      {ms?.date && <p className="text-emerald-500 text-xs mt-1">اكتسبت: {ms.date}</p>}
+                      {ms?.coachNote && <p className="text-gray-400 text-xs mt-0.5">"{ms.coachNote}"</p>}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {tab === 'financial' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">السجل المالي</h3>
+          {sub ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="text-center p-4 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
+                  <p className="text-emerald-400 text-xl font-bold">{sub.amountPaid} ج.م</p>
+                  <p className="text-gray-400 text-sm">مدفوع</p>
+                </div>
+                <div className="text-center p-4 bg-red-500/10 rounded-xl border border-red-500/20">
+                  <p className="text-red-400 text-xl font-bold">{sub.totalAmount - sub.amountPaid} ج.م</p>
+                  <p className="text-gray-400 text-sm">متبقي</p>
+                </div>
+                <div className="text-center p-4 bg-blue-500/10 rounded-xl border border-blue-500/20">
+                  <p className="text-blue-400 text-xl font-bold">{sub.totalAmount} ج.م</p>
+                  <p className="text-gray-400 text-sm">الإجمالي</p>
+                </div>
+              </div>
+            </div>
+          ) : <div className="text-center py-8 text-gray-500">لا يوجد سجل مالي</div>}
+        </div>
+      )}
+    </div>
+  );
+}

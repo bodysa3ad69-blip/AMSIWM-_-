@@ -1,0 +1,308 @@
+
+===== CoachStudents.tsx =====
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { attendanceRecords, members, coaches, subscriptions, memberSkills, skills } from '../../data/mockData';
+import { CheckCircle, Circle, ChevronDown, TrendingUp } from 'lucide-react';
+import { toast } from 'sonner';
+
+export default function CoachStudents() {
+  const { user } = useAuth();
+  const coach = coaches.find(c => c.id === user?.id) || coaches[0];
+
+  const myMemberIds = [...new Set(attendanceRecords.filter(a => a.coachId === coach.id).map(a => a.memberId))];
+  const myMembers = myMemberIds.map(id => members.find(m => m.id === id)).filter(Boolean) as typeof members;
+
+  const [selectedMember, setSelectedMember] = useState<typeof members[0] | null>(null);
+  const [skillUpdates, setSkillUpdates] = useState<Record<string, boolean>>({});
+
+  const getMemberSkills = (memberId: string) => memberSkills.filter(ms => ms.memberId === memberId);
+  const getSkillInfo = (skillId: string) => skills.find(s => s.id === skillId);
+
+  const getMemberAttendanceRate = (memberId: string) => {
+    const records = attendanceRecords.filter(a => a.memberId === memberId && a.coachId === coach.id);
+    const present = records.filter(r => r.status === 'present').length;
+    return records.length ? Math.round((present / records.length) * 100) : 0;
+  };
+
+  const handleSaveSkills = () => {
+    toast.success('تم تحديث قائمة المهارات بنجاح');
+    setSkillUpdates({});
+  };
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-white text-2xl font-bold">متدربيي</h1>
+        <p className="text-gray-400 mt-1">{myMembers.length} متدرب تحت إشرافي</p>
+      </div>
+
+      {selectedMember ? (
+        <div className="space-y-4">
+          <button onClick={() => setSelectedMember(null)} className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 text-sm">
+            ← رجوع لقائمة المتدربين
+          </button>
+
+          {/* Member Header */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl">
+                {selectedMember.avatar}
+              </div>
+              <div>
+                <h2 className="text-white text-xl font-bold">{selectedMember.name}</h2>
+                <p className="text-cyan-400 text-sm">{selectedMember.memberNumber}</p>
+                <p className="text-gray-400 text-sm">{selectedMember.level} · {selectedMember.age} سنة</p>
+              </div>
+              <div className="mr-auto text-left">
+                <div className="text-gray-400 text-xs">معدل الحضور</div>
+                <div className="text-emerald-400 text-2xl font-bold">{getMemberAttendanceRate(selectedMember.id)}%</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Skills Checklist */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-bold">قائمة المهارات</h3>
+              <button onClick={handleSaveSkills} className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-sm transition-all">
+                حفظ التحديثات
+              </button>
+            </div>
+            <div className="space-y-2">
+              {getMemberSkills(selectedMember.id).map(ms => {
+                const skill = getSkillInfo(ms.skillId);
+                if (!skill) return null;
+                const isAcquired = skillUpdates[ms.skillId] !== undefined ? skillUpdates[ms.skillId] : ms.acquired;
+                return (
+                  <div key={ms.skillId} className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all ${isAcquired ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-slate-800 border border-slate-700'}`}
+                    onClick={() => setSkillUpdates({...skillUpdates, [ms.skillId]: !isAcquired})}>
+                    {isAcquired ? <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" /> : <Circle className="w-5 h-5 text-gray-600 flex-shrink-0" />}
+                    <div className="flex-1">
+                      <div className={`text-sm font-medium ${isAcquired ? 'text-emerald-400' : 'text-gray-300'}`}>{skill.nameAr}</div>
+                      <div className="text-gray-500 text-xs">{skill.category} · {skill.level}</div>
+                    </div>
+                    {ms.date && <span className="text-gray-500 text-xs">{ms.date}</span>}
+                  </div>
+                );
+              })}
+              {getMemberSkills(selectedMember.id).length === 0 && (
+                <p className="text-gray-500 text-sm text-center py-4">لا توجد مهارات مُسندة لهذا المتدرب</p>
+              )}
+            </div>
+          </div>
+
+          {/* Attendance History */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">سجل الحضور</h3>
+            <div className="space-y-2">
+              {attendanceRecords.filter(a => a.memberId === selectedMember.id && a.coachId === coach.id).slice(0, 8).map(r => (
+                <div key={r.id} className="flex items-center gap-3 text-sm">
+                  <span className="text-gray-400 w-24">{r.date}</span>
+                  <span className="text-gray-500">{r.time}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs ${r.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' : r.status === 'late' ? 'bg-amber-500/20 text-amber-400' : 'bg-red-500/20 text-red-400'}`}>
+                    {r.status === 'present' ? 'حضر' : r.status === 'late' ? 'تأخر' : 'غياب'}
+                  </span>
+                  <span className="text-gray-600 text-xs">{r.checkedBy === 'qr' ? 'QR' : 'يدوي'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {myMembers.map(member => {
+            const sub = subscriptions.find(s => s.id === member.subscriptionId);
+            const attendanceRate = getMemberAttendanceRate(member.id);
+            const acquiredSkills = getMemberSkills(member.id).filter(ms => ms.acquired).length;
+            const totalSkills = getMemberSkills(member.id).length;
+            return (
+              <div key={member.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-cyan-500/30 transition-all"
+                onClick={() => setSelectedMember(member)}>
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-2xl">{member.avatar}</div>
+                  <div className="flex-1">
+                    <div className="text-white font-medium">{member.name}</div>
+                    <div className="text-gray-400 text-sm">{member.level} · {member.age} سنة</div>
+                  </div>
+                  <TrendingUp className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center text-sm">
+                  <div className="bg-slate-800 rounded-xl p-2">
+                    <div className="text-emerald-400 font-bold">{attendanceRate}%</div>
+                    <div className="text-gray-500 text-xs">حضور</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-xl p-2">
+                    <div className="text-cyan-400 font-bold">{acquiredSkills}/{totalSkills}</div>
+                    <div className="text-gray-500 text-xs">مهارات</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-xl p-2">
+                    <div className={`font-bold ${sub?.status === 'active' ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {sub ? (sub.totalSessions - sub.sessionsUsed) : '—'}
+                    </div>
+                    <div className="text-gray-500 text-xs">متبقي</div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== CoachSwimmers.tsx =====
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { members, subscriptions, memberSkills, skills, attendanceRecords } from '../../data/mockData';
+import { Star, Users } from 'lucide-react';
+
+export default function CoachSwimmers() {
+  const { user } = useAuth();
+  const [selected, setSelected] = useState<any>(null);
+  const [ratingForm, setRatingForm] = useState({ rating: 5, note: '' });
+  const [submitted, setSubmitted] = useState(false);
+
+  const myMembers = members.filter(m => {
+    const sub = subscriptions.find(s => s.id === m.subscriptionId);
+    return sub?.coachId === user?.id;
+  });
+
+  const getMemberAttendance = (id: string) => attendanceRecords.filter(a => a.memberId === id && a.coachId === user?.id);
+  const getMemberSkills = (id: string) => memberSkills.filter(ms => ms.memberId === id);
+  const getSkill = (id: string) => skills.find(s => s.id === id);
+
+  const handleSubmitRating = () => {
+    setSubmitted(true);
+    setTimeout(() => setSubmitted(false), 2000);
+  };
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-white text-xl font-bold">متابعة السباحين</h1>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Members list */}
+        <div className="space-y-2">
+          {myMembers.map(m => {
+            const sub = subscriptions.find(s => s.id === m.subscriptionId);
+            const attendance = getMemberAttendance(m.id);
+            const presentCount = attendance.filter(a => a.status === 'present').length;
+            return (
+              <div
+                key={m.id}
+                onClick={() => setSelected(m)}
+                className={`bg-slate-900 border rounded-2xl p-4 cursor-pointer transition-all hover:border-slate-600 ${selected?.id === m.id ? 'border-cyan-500/50' : 'border-slate-800'}`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 bg-gradient-to-br from-cyan-500/20 to-blue-600/20 rounded-xl flex items-center justify-center text-2xl">{m.avatar}</div>
+                  <div className="flex-1">
+                    <p className="text-white font-medium">{m.name}</p>
+                    <p className="text-gray-400 text-xs">{m.level} — {m.age} سنة</p>
+                  </div>
+                </div>
+                <div className="flex gap-3 mt-3 text-xs text-gray-400">
+                  <span>✅ {presentCount} حصة</span>
+                  {sub && <span>📋 {sub.totalSessions - sub.sessionsUsed} متبقية</span>}
+                </div>
+              </div>
+            );
+          })}
+          {myMembers.length === 0 && <div className="text-center py-10 text-gray-500">لا يوجد سباحون</div>}
+        </div>
+
+        {/* Member detail */}
+        {selected ? (
+          <div className="lg:col-span-2 space-y-4">
+            {/* Overview */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <div className="flex items-center gap-4 mb-4">
+                <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl">{selected.avatar}</div>
+                <div>
+                  <h3 className="text-white font-bold text-lg">{selected.name}</h3>
+                  <p className="text-gray-400">{selected.level} — {selected.age} سنة</p>
+                  <p className="text-cyan-400 font-mono text-sm">{selected.memberNumber}</p>
+                </div>
+              </div>
+
+              {/* Skills progress */}
+              <div>
+                <h4 className="text-white text-sm font-medium mb-3">المهارات</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {getMemberSkills(selected.id).map(ms => {
+                    const skill = getSkill(ms.skillId);
+                    if (!skill) return null;
+                    return (
+                      <div key={ms.skillId} className={`flex items-center gap-2 p-2 rounded-xl ${ms.acquired ? 'bg-emerald-500/10' : 'bg-slate-800/50'}`}>
+                        <div className={`w-5 h-5 rounded-md flex items-center justify-center text-xs ${ms.acquired ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-gray-500'}`}>{ms.acquired ? '✓' : '○'}</div>
+                        <span className={`text-sm ${ms.acquired ? 'text-white' : 'text-gray-500'}`}>{skill.nameAr}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Rate session */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h4 className="text-white font-medium mb-4">تقييم الحصة الأخيرة</h4>
+              {submitted && <div className="mb-3 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">✓ تم حفظ التقييم</div>}
+              <div className="space-y-4">
+                <div>
+                  <label className="text-gray-400 text-sm mb-2 block">التقييم</label>
+                  <div className="flex gap-2">
+                    {[1,2,3,4,5].map(s => (
+                      <button key={s} onClick={() => setRatingForm(f => ({ ...f, rating: s }))}>
+                        <Star className={`w-8 h-8 transition-all ${s <= ratingForm.rating ? 'text-yellow-400 fill-yellow-400' : 'text-gray-600 hover:text-yellow-300'}`} />
+                      </button>
+                    ))}
+                    <span className="text-white text-lg font-bold mr-2">{ratingForm.rating}/5</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-gray-400 text-sm mb-1 block">ملاحظات المدرب</label>
+                  <textarea
+                    value={ratingForm.note}
+                    onChange={e => setRatingForm(f => ({ ...f, note: e.target.value }))}
+                    placeholder="اكتب ملاحظاتك عن أداء المتدرب..."
+                    rows={3}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm placeholder-gray-500 focus:outline-none resize-none"
+                  />
+                </div>
+                <button onClick={handleSubmitRating} className="bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition-all">
+                  حفظ التقييم
+                </button>
+              </div>
+            </div>
+
+            {/* Attendance history */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h4 className="text-white font-medium mb-3">سجل الحضور</h4>
+              <div className="space-y-2">
+                {getMemberAttendance(selected.id).slice(0, 5).map(att => (
+                  <div key={att.id} className="flex items-center gap-3 p-2.5 bg-slate-800/50 rounded-xl text-sm">
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs ${att.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                      {att.status === 'present' ? '✓' : '✗'}
+                    </div>
+                    <span className="text-gray-300">{att.date}</span>
+                    <span className="text-gray-500">{att.time}</span>
+                    <span className="text-gray-500 mr-auto">{att.sessionType}</span>
+                  </div>
+                ))}
+                {getMemberAttendance(selected.id).length === 0 && <p className="text-gray-500 text-sm">لا يوجد سجل</p>}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="lg:col-span-2 flex items-center justify-center bg-slate-900 border border-slate-800 rounded-2xl py-20">
+            <div className="text-center text-gray-500">
+              <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p>اختر سباحاً لعرض تفاصيله</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

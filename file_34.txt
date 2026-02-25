@@ -1,0 +1,248 @@
+
+===== AuditPage.tsx =====
+import React, { useState } from 'react';
+import { ScrollText, Search, Filter, Shield, User, Edit2, Plus, Trash2, Clock } from 'lucide-react';
+import { auditLogs } from '../../data/mockData';
+
+const actionColors: Record<string, string> = {
+  'إضافة': 'bg-emerald-500/20 text-emerald-400',
+  'تعديل': 'bg-amber-500/20 text-amber-400',
+  'حذف': 'bg-red-500/20 text-red-400',
+  'تسجيل حضور': 'bg-cyan-500/20 text-cyan-400',
+};
+
+const actionIcons: Record<string, React.ComponentType<any>> = {
+  'إضافة': Plus,
+  'تعديل': Edit2,
+  'حذف': Trash2,
+  'تسجيل حضور': Shield,
+};
+
+const moreActions = [
+  { id: 'al6', userId: 'admin', userName: 'مدير النظام', action: 'تعديل', entity: 'متدرب', entityId: 'm3', changes: 'تحديث مستوى كريم عادل إلى متوسط', timestamp: '2025-02-22 10:15', ip: '192.168.1.1' },
+  { id: 'al7', userId: 'c2', userName: 'سارة خالد', action: 'تسجيل حضور', entity: 'حضور', entityId: 'a12', changes: 'تسجيل حضور ريم سامي بالـ QR', timestamp: '2025-02-22 10:00', ip: '192.168.1.6' },
+  { id: 'al8', userId: 'admin', userName: 'مدير النظام', action: 'إضافة', entity: 'منتج', entityId: 'pr6', changes: 'إضافة منتج: زجاجة مياه', timestamp: '2025-02-21 14:30', ip: '192.168.1.1' },
+  { id: 'al9', userId: 'admin', userName: 'مدير النظام', action: 'تعديل', entity: 'اشتراك', entityId: 's7', changes: 'إضافة دفعة جزئية 500 ج لاشتراك ماهر حسام', timestamp: '2025-02-21 11:00', ip: '192.168.1.1' },
+  { id: 'al10', userId: 'c3', userName: 'عمر حسن', action: 'تسجيل حضور', entity: 'حضور', entityId: 'a9', changes: 'تسجيل حضور هنا سعيد يدوياً', timestamp: '2025-02-19 14:05', ip: '192.168.1.7' },
+];
+
+const allLogs = [...auditLogs, ...moreActions].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
+export default function AuditPage() {
+  const [search, setSearch] = useState('');
+  const [actionFilter, setActionFilter] = useState('الكل');
+  const [userFilter, setUserFilter] = useState('الكل');
+
+  const uniqueActions = ['الكل', ...Array.from(new Set(allLogs.map(l => l.action)))];
+  const uniqueUsers = ['الكل', ...Array.from(new Set(allLogs.map(l => l.userName)))];
+
+  const filtered = allLogs.filter(log => {
+    const matchSearch = !search || log.changes.includes(search) || log.entity.includes(search) || log.userName.includes(search);
+    const matchAction = actionFilter === 'الكل' || log.action === actionFilter;
+    const matchUser = userFilter === 'الكل' || log.userName === userFilter;
+    return matchSearch && matchAction && matchUser;
+  });
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-white text-2xl font-bold">سجل التدقيق</h1>
+        <p className="text-gray-400 mt-1">تسجيل كامل لجميع العمليات والتغييرات في النظام</p>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'إجمالي العمليات', value: allLogs.length, color: 'text-white' },
+          { label: 'تعديلات', value: allLogs.filter(l => l.action === 'تعديل').length, color: 'text-amber-400' },
+          { label: 'إضافات', value: allLogs.filter(l => l.action === 'إضافة').length, color: 'text-emerald-400' },
+          { label: 'تسجيل حضور', value: allLogs.filter(l => l.action === 'تسجيل حضور').length, color: 'text-cyan-400' },
+        ].map((s, i) => (
+          <div key={i} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div className="text-gray-400 text-sm mb-1">{s.label}</div>
+            <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input type="text" placeholder="بحث في السجل..." value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 pr-10 text-white placeholder-gray-500 text-sm focus:outline-none" />
+        </div>
+        <select value={actionFilter} onChange={e => setActionFilter(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+          {uniqueActions.map(a => <option key={a}>{a}</option>)}
+        </select>
+        <select value={userFilter} onChange={e => setUserFilter(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+          {uniqueUsers.map(u => <option key={u}>{u}</option>)}
+        </select>
+      </div>
+
+      {/* Log Timeline */}
+      <div className="space-y-2">
+        {filtered.map((log, i) => {
+          const ActionIcon = actionIcons[log.action] || Shield;
+          const colorClass = actionColors[log.action] || 'bg-slate-700 text-gray-400';
+          return (
+            <div key={log.id} className="bg-slate-900 border border-slate-800 rounded-xl p-4 hover:border-slate-700 transition-all">
+              <div className="flex items-start gap-3">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${colorClass}`}>
+                  <ActionIcon className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${colorClass}`}>{log.action}</span>
+                    <span className="text-gray-400 text-sm">{log.entity}</span>
+                    <span className="text-gray-600 text-xs font-mono">#{log.entityId}</span>
+                  </div>
+                  <p className="text-white text-sm">{log.changes}</p>
+                  <div className="flex items-center gap-3 mt-1">
+                    <div className="flex items-center gap-1">
+                      <User className="w-3 h-3 text-gray-500" />
+                      <span className="text-gray-400 text-xs">{log.userName}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-gray-500" />
+                      <span className="text-gray-500 text-xs">{log.timestamp}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Shield className="w-3 h-3 text-gray-600" />
+                      <span className="text-gray-600 text-xs font-mono">{log.ip}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {filtered.length === 0 && (
+          <div className="text-center py-12 text-gray-500">لا توجد نتائج مطابقة</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+===== Branches.tsx =====
+import React, { useState } from 'react';
+import { Building2, Plus, Users, Waves, MapPin, Phone } from 'lucide-react';
+import { branches, members, subscriptions } from '../../data/mockData';
+
+export default function BranchesPage() {
+  const [branchesList, setBranchesList] = useState(branches);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ name: '', location: '', manager: '', phone: '', lanes: '6', capacity: '90' });
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  const getBranchMembers = (id: string) => members.filter(m => m.branchId === id).length;
+  const getActiveSubscriptions = (id: string) => subscriptions.filter(s => s.branchId === id && s.status === 'active').length;
+
+  const handleAdd = () => {
+    if (!form.name) return;
+    setBranchesList(prev => [...prev, {
+      id: 'b' + Date.now(), ...form, lanes: Number(form.lanes), capacity: Number(form.capacity), active: true
+    }]);
+    setShowAdd(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">إدارة الفروع</h1>
+          <p className="text-gray-400 text-sm">{branchesList.length} فروع</p>
+        </div>
+        <button onClick={() => setShowAdd(!showAdd)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold">
+          <Plus className="w-4 h-4" /> فرع جديد
+        </button>
+      </div>
+
+      {showAdd && (
+        <div className="bg-slate-900 border border-cyan-500/30 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">إضافة فرع جديد</h3>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {[['name', 'اسم الفرع *'], ['location', 'الموقع'], ['manager', 'المدير'], ['phone', 'الهاتف'], ['lanes', 'عدد الحارات'], ['capacity', 'السعة']].map(([k, l]) => (
+              <div key={k}>
+                <label className="text-gray-400 text-xs mb-1 block">{l}</label>
+                <input type={k === 'lanes' || k === 'capacity' ? 'number' : 'text'} value={(form as any)[k]} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none" />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-3 mt-4">
+            <button onClick={handleAdd} className="bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2.5 rounded-xl font-bold">حفظ</button>
+            <button onClick={() => setShowAdd(false)} className="bg-slate-800 text-gray-300 px-6 py-2.5 rounded-xl">إلغاء</button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {branchesList.map(branch => {
+          const branchMembers = getBranchMembers(branch.id);
+          const activeSubscriptions = getActiveSubscriptions(branch.id);
+          const occupancy = Math.round((branchMembers / branch.capacity) * 100);
+
+          return (
+            <div key={branch.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <div className="flex items-start justify-between mb-4">
+                <div className="w-12 h-12 bg-cyan-500/10 rounded-2xl flex items-center justify-center">
+                  <Building2 className="w-6 h-6 text-cyan-400" />
+                </div>
+                <span className={`text-xs px-2.5 py-1 rounded-lg ${branch.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                  {branch.active ? 'نشط' : 'غير نشط'}
+                </span>
+              </div>
+
+              <h3 className="text-white font-bold text-lg">{branch.name}</h3>
+
+              <div className="space-y-2 mt-3 text-sm">
+                <div className="flex items-center gap-2 text-gray-400">
+                  <MapPin className="w-4 h-4 flex-shrink-0" />
+                  {branch.location}
+                </div>
+                <div className="flex items-center gap-2 text-gray-400">
+                  <Phone className="w-4 h-4 flex-shrink-0" />
+                  {branch.phone}
+                </div>
+                <div className="flex items-center gap-2 text-gray-400">
+                  <Users className="w-4 h-4 flex-shrink-0" />
+                  المدير: {branch.manager}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-800">
+                <div className="text-center">
+                  <p className="text-white font-bold">{branchMembers}</p>
+                  <p className="text-gray-500 text-xs">متدرب</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-white font-bold">{branch.lanes}</p>
+                  <p className="text-gray-500 text-xs">حارة</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-white font-bold">{activeSubscriptions}</p>
+                  <p className="text-gray-500 text-xs">اشتراك نشط</p>
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex justify-between mb-1 text-xs">
+                  <span className="text-gray-400">نسبة الإشغال</span>
+                  <span className="text-white">{occupancy}%</span>
+                </div>
+                <div className="w-full bg-slate-800 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full ${occupancy > 80 ? 'bg-red-500' : occupancy > 60 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                    style={{ width: `${Math.min(occupancy, 100)}%` }}
+                  />
+                </div>
+                <p className="text-gray-500 text-xs mt-1">السعة: {branch.capacity} متدرب</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+
+===== App.tsx =====
+import React from 'react';
+import { RouterProvider } from 'react-router';
+import { router } from './routes';
+import { AuthProvider } from './context/AuthContext';
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
+}
+
+===== QRScanner.tsx =====
+
+import { Html5QrcodeScanner } from "html5-qrcode";
+import { useEffect } from "react";
+
+export default function QRScanner() {
+
+  useEffect(() => {
+    const scanner = new Html5QrcodeScanner(
+      "reader",
+      { fps: 10, qrbox: 250 },
+      false
+    );
+
+    scanner.render(
+      (decodedText) => {
+        console.log(decodedText);
+        localStorage.setItem("scannedData", decodedText);
+        alert("QR Saved Successfully!");
+      },
+      (error) => {
+        console.warn(error);
+      }
+    );
+  }, []);
+
+  return <div id="reader"></div>;
+}

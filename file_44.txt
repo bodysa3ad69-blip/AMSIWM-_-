@@ -1,0 +1,448 @@
+
+===== Subscriptions.tsx =====
+import React, { useState } from 'react';
+import { Plus, Search, AlertCircle, RefreshCw, Pause } from 'lucide-react';
+import { subscriptions, members, packages, coaches, branches } from '../../data/mockData';
+
+export default function SubscriptionsPage() {
+  const [subs, setSubs] = useState(subscriptions);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [newSub, setNewSub] = useState({ memberId: '', packageId: '', coachId: '', branchId: 'b1', startDate: '2025-02-22', amountPaid: '' });
+
+  const getMember = (id: string) => members.find(m => m.id === id);
+  const getPackage = (id: string) => packages.find(p => p.id === id);
+  const getCoach = (id: string) => coaches.find(c => c.id === id);
+
+  const filtered = subs.filter(s => {
+    const member = getMember(s.memberId);
+    const matchSearch = !search || member?.name.includes(search) || member?.memberNumber.includes(search);
+    const matchStatus = !filterStatus || s.status === filterStatus;
+    return matchSearch && matchStatus;
+  });
+
+  const statusColor = (s: string) => s === 'active' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : s === 'expired' ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+  const statusLabel = (s: string) => s === 'active' ? 'نشط' : s === 'expired' ? 'منتهي' : 'مجمد';
+
+  const handleFreeze = (id: string) => setSubs(prev => prev.map(s => s.id === id ? { ...s, status: s.status === 'frozen' ? 'active' : 'frozen' as any } : s));
+
+  const handleAdd = () => {
+    if (!newSub.memberId || !newSub.packageId) return;
+    const pkg = getPackage(newSub.packageId);
+    const sub = {
+      id: 's' + Date.now(), memberId: newSub.memberId, packageId: newSub.packageId,
+      startDate: newSub.startDate, endDate: '2025-04-22', status: 'active' as const,
+      sessionsUsed: 0, totalSessions: pkg?.sessions || 12,
+      amountPaid: Number(newSub.amountPaid) || 0, totalAmount: pkg?.price || 0,
+      coachId: newSub.coachId || 'c1', branchId: newSub.branchId,
+    };
+    setSubs(prev => [sub, ...prev]);
+    setShowAdd(false);
+  };
+
+  const stats = {
+    active: subs.filter(s => s.status === 'active').length,
+    expired: subs.filter(s => s.status === 'expired').length,
+    frozen: subs.filter(s => s.status === 'frozen').length,
+    pending: subs.filter(s => s.amountPaid < s.totalAmount).length,
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">إدارة الاشتراكات</h1>
+          <p className="text-gray-400 text-sm">{subs.length} اشتراك إجمالي</p>
+        </div>
+        <button onClick={() => setShowAdd(!showAdd)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold">
+          <Plus className="w-4 h-4" /> اشتراك جديد
+        </button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'نشطة', value: stats.active, color: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' },
+          { label: 'منتهية', value: stats.expired, color: 'bg-red-500/10 border-red-500/30 text-red-400' },
+          { label: 'مجمدة', value: stats.frozen, color: 'bg-blue-500/10 border-blue-500/30 text-blue-400' },
+          { label: 'متأخرات دفع', value: stats.pending, color: 'bg-amber-500/10 border-amber-500/30 text-amber-400' },
+        ].map((s, i) => (
+          <div key={i} className={`bg-slate-900 border rounded-xl p-4 ${s.color}`}>
+            <p className={`text-2xl font-bold ${s.color.split(' ').find(c => c.startsWith('text-'))}`}>{s.value}</p>
+            <p className="text-gray-400 text-sm mt-0.5">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Add form */}
+      {showAdd && (
+        <div className="bg-slate-900 border border-cyan-500/30 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">إضافة اشتراك جديد</h3>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">المتدرب *</label>
+              <select value={newSub.memberId} onChange={e => setNewSub(p => ({ ...p, memberId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                <option value="">اختر متدرب</option>
+                {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">الباقة *</label>
+              <select value={newSub.packageId} onChange={e => setNewSub(p => ({ ...p, packageId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                <option value="">اختر باقة</option>
+                {packages.map(p => <option key={p.id} value={p.id}>{p.nameAr} — {p.price} ج.م</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">المدرب</label>
+              <select value={newSub.coachId} onChange={e => setNewSub(p => ({ ...p, coachId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                <option value="">اختر مدرب</option>
+                {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">تاريخ البداية</label>
+              <input type="date" value={newSub.startDate} onChange={e => setNewSub(p => ({ ...p, startDate: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none" />
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">المبلغ المدفوع</label>
+              <input type="number" value={newSub.amountPaid} onChange={e => setNewSub(p => ({ ...p, amountPaid: e.target.value }))} placeholder="0" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none" />
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">الفرع</label>
+              <select value={newSub.branchId} onChange={e => setNewSub(p => ({ ...p, branchId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="flex gap-3 mt-4">
+            <button onClick={handleAdd} className="bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2.5 rounded-xl font-bold">حفظ</button>
+            <button onClick={() => setShowAdd(false)} className="bg-slate-800 text-gray-300 px-6 py-2.5 rounded-xl">إلغاء</button>
+          </div>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="بحث..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 pr-10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-cyan-500" />
+        </div>
+        <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+          {[['', 'الكل'], ['active', 'نشط'], ['expired', 'منتهي'], ['frozen', 'مجمد']].map(([v, l]) => (
+            <button key={v} onClick={() => setFilterStatus(v)} className={`px-3 py-1.5 rounded-lg text-sm transition-all ${filterStatus === v ? 'bg-slate-700 text-white' : 'text-gray-400'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-800">
+                {['المتدرب', 'الباقة', 'الحالة', 'الحصص', 'المالي', 'انتهاء', 'إجراءات'].map(h => (
+                  <th key={h} className="text-right text-gray-400 text-xs font-medium px-4 py-3">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(sub => {
+                const member = getMember(sub.memberId);
+                const pkg = getPackage(sub.packageId);
+                const coach = getCoach(sub.coachId);
+                const remaining = sub.totalSessions - sub.sessionsUsed;
+                const debtAmount = sub.totalAmount - sub.amountPaid;
+                return (
+                  <tr key={sub.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{member?.avatar}</span>
+                        <div>
+                          <p className="text-white text-sm">{member?.name}</p>
+                          <p className="text-gray-500 text-xs">{member?.memberNumber}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-gray-300 text-sm">{pkg?.nameAr}</p>
+                      <p className="text-gray-500 text-xs">{coach?.name}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2.5 py-1 rounded-lg border ${statusColor(sub.status)}`}>{statusLabel(sub.status)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-white text-sm">{sub.sessionsUsed}/{sub.totalSessions}</p>
+                      <div className="w-16 h-1.5 bg-slate-700 rounded-full mt-1">
+                        <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${(sub.sessionsUsed / sub.totalSessions) * 100}%` }} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-emerald-400 text-sm">{sub.amountPaid} ج.م</p>
+                      {debtAmount > 0 && <p className="text-amber-400 text-xs">متبقي: {debtAmount} ج.م</p>}
+                    </td>
+                    <td className="px-4 py-3 text-gray-400 text-sm">{sub.endDate}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <button onClick={() => handleFreeze(sub.id)} title={sub.status === 'frozen' ? 'إلغاء التجميد' : 'تجميد'} className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${sub.status === 'frozen' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                          {sub.status === 'frozen' ? <RefreshCw className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== SubscriptionsPage.tsx =====
+import React, { useState } from 'react';
+import { CreditCard, Plus, Filter, AlertTriangle, CheckCircle, Snowflake, Clock, Search } from 'lucide-react';
+import { subscriptions, members, packages, coaches, branches } from '../../data/mockData';
+import { toast } from 'sonner';
+
+const statusColors: Record<string, string> = {
+  active: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
+  expired: 'bg-red-500/20 text-red-400 border border-red-500/30',
+  frozen: 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
+};
+const statusLabels: Record<string, string> = { active: 'نشط', expired: 'منتهي', frozen: 'مجمد' };
+
+export default function SubscriptionsPage() {
+  const [statusFilter, setStatusFilter] = useState('الكل');
+  const [search, setSearch] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedSub, setSelectedSub] = useState<typeof subscriptions[0] | null>(null);
+  const [newSub, setNewSub] = useState({ memberId: 'm1', packageId: 'p1', coachId: 'c1', branchId: 'b1', startDate: '', amountPaid: '' });
+
+  const filtered = subscriptions.filter(s => {
+    const member = members.find(m => m.id === s.memberId);
+    const matchSearch = !search || member?.name.includes(search) || member?.memberNumber.includes(search);
+    const matchStatus = statusFilter === 'الكل' || s.status === statusFilter;
+    return matchSearch && matchStatus;
+  });
+
+  const getMember = (id: string) => members.find(m => m.id === id);
+  const getPackage = (id: string) => packages.find(p => p.id === id);
+  const getCoach = (id: string) => coaches.find(c => c.id === id);
+
+  const totalIncome = subscriptions.reduce((s, sub) => s + sub.amountPaid, 0);
+  const totalPending = subscriptions.reduce((s, sub) => s + (sub.totalAmount - sub.amountPaid), 0);
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">إدارة الاشتراكات</h1>
+          <p className="text-gray-400 mt-1">{subscriptions.filter(s => s.status === 'active').length} اشتراك نشط من أصل {subscriptions.length}</p>
+        </div>
+        <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+          <Plus className="w-4 h-4" /> اشتراك جديد
+        </button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'نشطة', count: subscriptions.filter(s => s.status === 'active').length, color: 'text-emerald-400', icon: CheckCircle },
+          { label: 'منتهية', count: subscriptions.filter(s => s.status === 'expired').length, color: 'text-red-400', icon: AlertTriangle },
+          { label: 'مجمدة', count: subscriptions.filter(s => s.status === 'frozen').length, color: 'text-blue-400', icon: Snowflake },
+          { label: 'مبالغ معلقة', count: `${totalPending.toLocaleString()} ج`, color: 'text-amber-400', icon: Clock },
+        ].map((item, i) => (
+          <div key={i} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <item.icon className={`w-4 h-4 ${item.color}`} />
+              <span className="text-gray-400 text-sm">{item.label}</span>
+            </div>
+            <div className={`text-2xl font-bold ${item.color}`}>{item.count}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input type="text" placeholder="بحث بالاسم..." value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 pr-10 text-white placeholder-gray-500 text-sm focus:outline-none focus:border-cyan-400" />
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {['الكل', 'active', 'expired', 'frozen'].map(s => (
+            <button key={s} onClick={() => setStatusFilter(s)}
+              className={`px-3 py-2 rounded-xl text-sm transition-all ${statusFilter === s ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-gray-400 hover:text-white'}`}>
+              {s === 'الكل' ? 'الكل' : statusLabels[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-800">
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">المتدرب</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الباقة</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الحصص</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الدفع</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">انتهاء</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">الحالة</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {filtered.map(sub => {
+                const member = getMember(sub.memberId);
+                const pkg = getPackage(sub.packageId);
+                const coach = getCoach(sub.coachId);
+                const remaining = sub.totalAmount - sub.amountPaid;
+                return (
+                  <tr key={sub.id} className="hover:bg-slate-800/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="text-white text-sm">{member?.name || '—'}</div>
+                      <div className="text-gray-500 text-xs">{member?.memberNumber}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="text-white text-sm">{pkg?.nameAr}</div>
+                      <div className="text-gray-500 text-xs">{coach?.name}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <div className="w-20 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                          <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${(sub.sessionsUsed / sub.totalSessions) * 100}%` }} />
+                        </div>
+                        <span className="text-gray-400 text-xs">{sub.sessionsUsed}/{sub.totalSessions}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="text-emerald-400 text-sm">{sub.amountPaid.toLocaleString()} ج</div>
+                      {remaining > 0 && <div className="text-red-400 text-xs">متبقي: {remaining.toLocaleString()} ج</div>}
+                    </td>
+                    <td className="px-4 py-3 text-gray-400 text-sm">{sub.endDate}</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full ${statusColors[sub.status]}`}>{statusLabels[sub.status]}</span>
+                      {sub.freezeRequested && <div className="text-blue-400 text-xs mt-1">طلب تجميد</div>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1">
+                        <button onClick={() => setSelectedSub(sub)} className="text-xs bg-slate-700 hover:bg-slate-600 text-gray-300 px-2 py-1 rounded-lg transition-all">تفاصيل</button>
+                        {sub.status === 'active' && (
+                          <button onClick={() => toast.info('تم تجميد الاشتراك')} className="text-xs bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 px-2 py-1 rounded-lg transition-all">تجميد</button>
+                        )}
+                        {sub.freezeRequested && (
+                          <button onClick={() => toast.success('تمت الموافقة على التجميد')} className="text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg transition-all">موافقة</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Sub Detail Modal */}
+      {selectedSub && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setSelectedSub(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-white text-xl font-bold">تفاصيل الاشتراك</h2>
+              <button onClick={() => setSelectedSub(null)} className="text-gray-400 hover:text-white text-2xl">×</button>
+            </div>
+            {(() => {
+              const member = getMember(selectedSub.memberId);
+              const pkg = getPackage(selectedSub.packageId);
+              const coach = getCoach(selectedSub.coachId);
+              const remaining = selectedSub.totalAmount - selectedSub.amountPaid;
+              const sessionsLeft = selectedSub.totalSessions - selectedSub.sessionsUsed;
+              return (
+                <div className="space-y-3">
+                  <div className="bg-slate-800 rounded-xl p-4">
+                    <div className="text-white font-bold">{member?.name}</div>
+                    <div className="text-cyan-400 text-sm">{member?.memberNumber}</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {[
+                      ['الباقة', pkg?.nameAr],
+                      ['المدرب', coach?.name],
+                      ['بداية', selectedSub.startDate],
+                      ['نهاية', selectedSub.endDate],
+                      ['الحصص المستخدمة', selectedSub.sessionsUsed],
+                      ['الحصص المتبقية', sessionsLeft],
+                      ['المدفوع', `${selectedSub.amountPaid.toLocaleString()} ج`],
+                      ['المتبقي', remaining > 0 ? `${remaining.toLocaleString()} ج` : 'مكتمل'],
+                    ].map(([label, value], i) => (
+                      <div key={i} className="bg-slate-800 rounded-xl p-3">
+                        <div className="text-gray-400 text-xs">{label}</div>
+                        <div className={`text-sm mt-1 ${label === 'المتبقي' && remaining > 0 ? 'text-red-400' : 'text-white'}`}>{value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="bg-slate-800 rounded-xl p-3">
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400 text-sm">تقدم الحصص</span>
+                      <span className="text-cyan-400 text-sm">{Math.round((selectedSub.sessionsUsed / selectedSub.totalSessions) * 100)}%</span>
+                    </div>
+                    <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full"
+                        style={{ width: `${(selectedSub.sessionsUsed / selectedSub.totalSessions) * 100}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Add Subscription Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowAddModal(false)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <h2 className="text-white text-xl font-bold mb-6">إضافة اشتراك جديد</h2>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">المتدرب</label>
+                <select value={newSub.memberId} onChange={e => setNewSub({...newSub, memberId: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {members.map(m => <option key={m.id} value={m.id}>{m.name} — {m.memberNumber}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الباقة</label>
+                <select value={newSub.packageId} onChange={e => setNewSub({...newSub, packageId: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {packages.map(p => <option key={p.id} value={p.id}>{p.nameAr} — {p.price} ج</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">المدرب</label>
+                <select value={newSub.coachId} onChange={e => setNewSub({...newSub, coachId: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">تاريخ البداية</label>
+                <input type="date" value={newSub.startDate} onChange={e => setNewSub({...newSub, startDate: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">المبلغ المدفوع</label>
+                <input type="number" placeholder="0" value={newSub.amountPaid} onChange={e => setNewSub({...newSub, amountPaid: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => { toast.success('تم إضافة الاشتراك بنجاح'); setShowAddModal(false); }} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-medium transition-all">حفظ</button>
+              <button onClick={() => setShowAddModal(false)} className="flex-1 bg-slate-800 text-gray-300 py-2.5 rounded-xl transition-all">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

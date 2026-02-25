@@ -1,0 +1,493 @@
+
+===== Members.tsx =====
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Search, Plus, Filter, Download, Eye, Edit, Trash2, QrCode, ChevronDown } from 'lucide-react';
+import { members, subscriptions, branches, packages, coaches } from '../../data/mockData';
+import { QRCodeSVG } from 'qrcode.react';
+
+function AddMemberModal({ onClose, onAdd }: { onClose: () => void; onAdd: (m: any) => void }) {
+  const [form, setForm] = useState({ name: '', email: '', phone: '', birthDate: '', level: 'مبتدئ', branchId: 'b1', parentName: '', parentPhone: '' });
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const levels = ['مبتدئ', 'متوسط', 'متقدم', 'محترف'];
+
+  const handleSubmit = () => {
+    if (!form.name || !form.phone) return;
+    const age = form.birthDate ? Math.floor((new Date().getTime() - new Date(form.birthDate).getTime()) / (365.25 * 24 * 3600 * 1000)) : 10;
+    onAdd({ ...form, age, id: 'm' + Date.now(), memberNumber: 'AMS-' + String(Math.floor(Math.random() * 900) + 100), avatar: '👤', joinDate: '2025-02-22' });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+        <h3 className="text-white font-bold text-lg mb-5">إضافة متدرب جديد</h3>
+        <div className="grid grid-cols-2 gap-4">
+          {[['name', 'الاسم الكامل *', 'text'], ['email', 'البريد الإلكتروني', 'email'], ['phone', 'رقم الهاتف *', 'tel'], ['birthDate', 'تاريخ الميلاد', 'date'], ['parentName', 'اسم ولي الأمر', 'text'], ['parentPhone', 'هاتف ولي الأمر', 'tel']].map(([k, label, type]) => (
+            <div key={k} className={k === 'name' || k === 'parentName' ? 'col-span-2' : ''}>
+              <label className="text-gray-400 text-xs mb-1 block">{label}</label>
+              <input type={type} value={(form as any)[k]} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-cyan-500" />
+            </div>
+          ))}
+          <div>
+            <label className="text-gray-400 text-xs mb-1 block">المستوى</label>
+            <select value={form.level} onChange={e => set('level', e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+              {levels.map(l => <option key={l}>{l}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-gray-400 text-xs mb-1 block">الفرع</label>
+            <select value={form.branchId} onChange={e => set('branchId', e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="flex gap-3 mt-6">
+          <button onClick={handleSubmit} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-bold transition-all">حفظ المتدرب</button>
+          <button onClick={onClose} className="flex-1 bg-slate-800 hover:bg-slate-700 text-gray-300 py-2.5 rounded-xl transition-all">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QRModal({ member, onClose }: { member: any; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center" onClick={e => e.stopPropagation()}>
+        <h3 className="text-white font-bold mb-2">{member.name}</h3>
+        <p className="text-gray-400 text-sm mb-4">{member.memberNumber}</p>
+        <div className="bg-white p-4 rounded-xl inline-block">
+          <QRCodeSVG value={`AMSWIM:${member.memberNumber}:${member.id}`} size={180} />
+        </div>
+        <p className="text-gray-500 text-xs mt-3">امسح الكود لتسجيل الحضور</p>
+        <button onClick={onClose} className="mt-4 bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded-xl">إغلاق</button>
+      </div>
+    </div>
+  );
+}
+
+export default function MembersPage() {
+  const navigate = useNavigate();
+  const [membersList, setMembersList] = useState(members);
+  const [search, setSearch] = useState('');
+  const [filterLevel, setFilterLevel] = useState('');
+  const [filterBranch, setFilterBranch] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [qrMember, setQrMember] = useState<any>(null);
+
+  const getSubscription = (id?: string) => subscriptions.find(s => s.id === id);
+  const getBranch = (id: string) => branches.find(b => b.id === id)?.name || '-';
+
+  const filtered = membersList.filter(m => {
+    const matchSearch = !search || m.name.includes(search) || m.memberNumber.includes(search) || m.phone.includes(search);
+    const matchLevel = !filterLevel || m.level === filterLevel;
+    const matchBranch = !filterBranch || m.branchId === filterBranch;
+    return matchSearch && matchLevel && matchBranch;
+  });
+
+  const levels = ['مبتدئ', 'متوسط', 'متقدم', 'محترف'];
+
+  const statusColor = (status?: string) => {
+    if (status === 'active') return 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+    if (status === 'expired') return 'bg-red-500/20 text-red-400 border border-red-500/30';
+    if (status === 'frozen') return 'bg-blue-500/20 text-blue-400 border border-blue-500/30';
+    return 'bg-gray-500/20 text-gray-400 border border-gray-500/30';
+  };
+
+  const statusLabel = (status?: string) => {
+    if (status === 'active') return 'نشط';
+    if (status === 'expired') return 'منتهي';
+    if (status === 'frozen') return 'مجمد';
+    return 'لا يوجد';
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">إدارة المتدربين</h1>
+          <p className="text-gray-400 text-sm">{filtered.length} متدرب</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-gray-300 px-3 py-2 rounded-xl text-sm transition-all">
+            <Download className="w-4 h-4" /> تصدير
+          </button>
+          <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all">
+            <Plus className="w-4 h-4" /> متدرب جديد
+          </button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="بحث بالاسم أو رقم العضوية أو الهاتف..."
+            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 pr-10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+        <select value={filterLevel} onChange={e => setFilterLevel(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-gray-300 text-sm focus:outline-none">
+          <option value="">كل المستويات</option>
+          {levels.map(l => <option key={l}>{l}</option>)}
+        </select>
+        <select value={filterBranch} onChange={e => setFilterBranch(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-gray-300 text-sm focus:outline-none">
+          <option value="">كل الفروع</option>
+          {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-800">
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">المتدرب</th>
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">رقم العضوية</th>
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">المستوى</th>
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden lg:table-cell">الفرع</th>
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3">الاشتراك</th>
+                <th className="text-right text-gray-400 text-xs font-medium px-4 py-3 hidden md:table-cell">الحصص</th>
+                <th className="text-center text-gray-400 text-xs font-medium px-4 py-3">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(member => {
+                const sub = getSubscription(member.subscriptionId);
+                return (
+                  <tr key={member.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-slate-700 rounded-xl flex items-center justify-center text-lg">{member.avatar}</div>
+                        <div>
+                          <p className="text-white text-sm font-medium">{member.name}</p>
+                          <p className="text-gray-500 text-xs">{member.phone}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-cyan-400 text-sm font-mono">{member.memberNumber}</span>
+                    </td>
+                    <td className="px-4 py-3 hidden md:table-cell">
+                      <span className="text-gray-300 text-sm">{member.level}</span>
+                    </td>
+                    <td className="px-4 py-3 hidden lg:table-cell">
+                      <span className="text-gray-300 text-sm">{getBranch(member.branchId)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2.5 py-1 rounded-lg ${statusColor(sub?.status)}`}>
+                        {statusLabel(sub?.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 hidden md:table-cell">
+                      {sub ? (
+                        <div>
+                          <span className="text-white text-sm">{sub.sessionsUsed}/{sub.totalSessions}</span>
+                          <div className="w-16 h-1 bg-slate-700 rounded-full mt-1">
+                            <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${(sub.sessionsUsed / sub.totalSessions) * 100}%` }} />
+                          </div>
+                        </div>
+                      ) : <span className="text-gray-500 text-sm">-</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button onClick={() => setQrMember(member)} className="w-7 h-7 bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 rounded-lg flex items-center justify-center transition-all">
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => navigate(`/admin/members/${member.id}`)} className="w-7 h-7 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded-lg flex items-center justify-center transition-all">
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button className="w-7 h-7 bg-slate-700 hover:bg-slate-600 text-gray-300 rounded-lg flex items-center justify-center transition-all">
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length === 0 && (
+          <div className="text-center py-12 text-gray-500">لا توجد نتائج</div>
+        )}
+      </div>
+
+      {showAdd && <AddMemberModal onClose={() => setShowAdd(false)} onAdd={m => setMembersList(prev => [...prev, m])} />}
+      {qrMember && <QRModal member={qrMember} onClose={() => setQrMember(null)} />}
+    </div>
+  );
+}
+
+===== MembersPage.tsx =====
+import React, { useState } from 'react';
+import { Search, Plus, Edit2, Trash2, Filter, Download, Eye, QrCode } from 'lucide-react';
+import { members, subscriptions, branches, packages, coaches } from '../../data/mockData';
+import { QRCodeSVG } from 'qrcode.react';
+import { toast } from 'sonner';
+
+type Level = 'الكل' | 'مبتدئ' | 'متوسط' | 'متقدم' | 'محترف';
+
+const levelColors: Record<string, string> = {
+  'مبتدئ': 'bg-cyan-500/20 text-cyan-400',
+  'متوسط': 'bg-blue-500/20 text-blue-400',
+  'متقدم': 'bg-violet-500/20 text-violet-400',
+  'محترف': 'bg-amber-500/20 text-amber-400',
+};
+
+const statusColors: Record<string, string> = {
+  'active': 'bg-emerald-500/20 text-emerald-400',
+  'expired': 'bg-red-500/20 text-red-400',
+  'frozen': 'bg-blue-500/20 text-blue-400',
+};
+const statusLabels: Record<string, string> = {
+  'active': 'نشط', 'expired': 'منتهي', 'frozen': 'مجمد',
+};
+
+export default function MembersPage() {
+  const [search, setSearch] = useState('');
+  const [levelFilter, setLevelFilter] = useState<Level>('الكل');
+  const [branchFilter, setBranchFilter] = useState('الكل');
+  const [selectedMember, setSelectedMember] = useState<typeof members[0] | null>(null);
+  const [showQR, setShowQR] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newMember, setNewMember] = useState({ name: '', email: '', phone: '', birthDate: '', level: 'مبتدئ', branchId: 'b1', parentName: '', parentPhone: '' });
+
+  const filtered = members.filter(m => {
+    const matchSearch = m.name.includes(search) || m.memberNumber.includes(search) || m.email.includes(search);
+    const matchLevel = levelFilter === 'الكل' || m.level === levelFilter;
+    const matchBranch = branchFilter === 'الكل' || m.branchId === branchFilter;
+    return matchSearch && matchLevel && matchBranch;
+  });
+
+  const getSubscription = (id?: string) => subscriptions.find(s => s.id === id);
+  const getBranch = (id: string) => branches.find(b => b.id === id);
+
+  const handleAddMember = () => {
+    if (!newMember.name || !newMember.phone) { toast.error('الاسم ورقم الهاتف مطلوبان'); return; }
+    toast.success('تم إضافة المتدرب بنجاح');
+    setShowAddModal(false);
+    setNewMember({ name: '', email: '', phone: '', birthDate: '', level: 'مبتدئ', branchId: 'b1', parentName: '', parentPhone: '' });
+  };
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">إدارة المتدربين</h1>
+          <p className="text-gray-400 mt-1">إجمالي {members.length} متدرب مسجل</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => toast.info('جارٍ تصدير البيانات...')} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-gray-300 px-4 py-2 rounded-xl text-sm transition-all">
+            <Download className="w-4 h-4" /> تصدير
+          </button>
+          <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+            <Plus className="w-4 h-4" /> إضافة متدرب
+          </button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="بحث بالاسم أو رقم العضوية..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 pr-10 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400 text-sm"
+            />
+          </div>
+          <select value={levelFilter} onChange={e => setLevelFilter(e.target.value as Level)} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm focus:outline-none">
+            {['الكل', 'مبتدئ', 'متوسط', 'متقدم', 'محترف'].map(l => <option key={l} value={l}>{l}</option>)}
+          </select>
+          <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm focus:outline-none">
+            <option value="الكل">كل الفروع</option>
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-800">
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">المتدرب</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">رقم العضوية</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">المستوى</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">الفرع</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">الاشتراك</th>
+                <th className="px-4 py-3 text-right text-gray-400 text-sm font-medium">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800">
+              {filtered.map(member => {
+                const sub = getSubscription(member.subscriptionId);
+                const branch = getBranch(member.branchId);
+                return (
+                  <tr key={member.id} className="hover:bg-slate-800/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-lg">
+                          {member.avatar}
+                        </div>
+                        <div>
+                          <div className="text-white text-sm font-medium">{member.name}</div>
+                          <div className="text-gray-500 text-xs">{member.phone} · {member.age} سنة</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-cyan-400 text-sm font-mono">{member.memberNumber}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full ${levelColors[member.level] || 'bg-slate-700 text-gray-300'}`}>
+                        {member.level}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-gray-300 text-sm">{branch?.name || '—'}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {sub ? (
+                        <span className={`text-xs px-2 py-1 rounded-full ${statusColors[sub.status]}`}>
+                          {statusLabels[sub.status]}
+                        </span>
+                      ) : (
+                        <span className="text-gray-500 text-xs">لا يوجد</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setSelectedMember(member)} className="w-7 h-7 bg-slate-700 hover:bg-blue-500/20 text-gray-400 hover:text-blue-400 rounded-lg flex items-center justify-center transition-all">
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => setShowQR(member.memberNumber)} className="w-7 h-7 bg-slate-700 hover:bg-cyan-500/20 text-gray-400 hover:text-cyan-400 rounded-lg flex items-center justify-center transition-all">
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => toast.info('تعديل المتدرب')} className="w-7 h-7 bg-slate-700 hover:bg-amber-500/20 text-gray-400 hover:text-amber-400 rounded-lg flex items-center justify-center transition-all">
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => toast.error('تم حذف المتدرب (تجريبي)')} className="w-7 h-7 bg-slate-700 hover:bg-red-500/20 text-gray-400 hover:text-red-400 rounded-lg flex items-center justify-center transition-all">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length === 0 && (
+          <div className="text-center py-12 text-gray-500">لا توجد نتائج مطابقة</div>
+        )}
+      </div>
+
+      {/* Member Detail Modal */}
+      {selectedMember && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setSelectedMember(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-4 mb-6">
+              <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl">
+                {selectedMember.avatar}
+              </div>
+              <div>
+                <h2 className="text-white text-xl font-bold">{selectedMember.name}</h2>
+                <p className="text-cyan-400 text-sm font-mono">{selectedMember.memberNumber}</p>
+              </div>
+              <button onClick={() => setSelectedMember(null)} className="mr-auto text-gray-400 hover:text-white text-2xl">×</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {[
+                ['السن', `${selectedMember.age} سنة`],
+                ['المستوى', selectedMember.level],
+                ['الهاتف', selectedMember.phone],
+                ['الإيميل', selectedMember.email],
+                ['الفرع', branches.find(b => b.id === selectedMember.branchId)?.name || '—'],
+                ['تاريخ الانضمام', selectedMember.joinDate],
+                ['ولي الأمر', selectedMember.parentName || '—'],
+                ['هاتف ولي الأمر', selectedMember.parentPhone || '—'],
+              ].map(([label, value], i) => (
+                <div key={i} className="bg-slate-800 rounded-xl p-3">
+                  <div className="text-gray-400 text-xs">{label}</div>
+                  <div className="text-white mt-1">{value}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex justify-center">
+              <QRCodeSVG value={selectedMember.memberNumber} size={120} bgColor="transparent" fgColor="#22d3ee" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QR Modal */}
+      {showQR && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowQR(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-8 text-center" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white font-bold mb-4">QR Code — {showQR}</h3>
+            <div className="bg-white p-4 rounded-xl inline-block">
+              <QRCodeSVG value={showQR} size={180} />
+            </div>
+            <p className="text-gray-400 text-sm mt-4">امسح الكود لتسجيل الحضور</p>
+            <button onClick={() => setShowQR(null)} className="mt-4 bg-cyan-600 text-white px-6 py-2 rounded-xl">إغلاق</button>
+          </div>
+        </div>
+      )}
+
+      {/* Add Member Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowAddModal(false)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+            <h2 className="text-white text-xl font-bold mb-6">إضافة متدرب جديد</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'الاسم الكامل', key: 'name', type: 'text', col: 2 },
+                { label: 'الإيميل', key: 'email', type: 'email', col: 1 },
+                { label: 'الهاتف', key: 'phone', type: 'tel', col: 1 },
+                { label: 'تاريخ الميلاد', key: 'birthDate', type: 'date', col: 1 },
+                { label: 'ولي الأمر', key: 'parentName', type: 'text', col: 1 },
+                { label: 'هاتف ولي الأمر', key: 'parentPhone', type: 'tel', col: 1 },
+              ].map(field => (
+                <div key={field.key} className={field.col === 2 ? 'col-span-2' : ''}>
+                  <label className="block text-gray-400 text-xs mb-1">{field.label}</label>
+                  <input
+                    type={field.type}
+                    value={(newMember as any)[field.key]}
+                    onChange={e => setNewMember({ ...newMember, [field.key]: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+              ))}
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">المستوى</label>
+                <select value={newMember.level} onChange={e => setNewMember({ ...newMember, level: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {['مبتدئ', 'متوسط', 'متقدم', 'محترف'].map(l => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الفرع</label>
+                <select value={newMember.branchId} onChange={e => setNewMember({ ...newMember, branchId: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={handleAddMember} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-medium transition-all">إضافة</button>
+              <button onClick={() => setShowAddModal(false)} className="flex-1 bg-slate-800 hover:bg-slate-700 text-gray-300 py-2.5 rounded-xl transition-all">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

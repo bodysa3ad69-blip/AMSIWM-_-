@@ -1,0 +1,166 @@
+
+===== routes.ts =====
+import { createBrowserRouter } from 'react-router';
+import LoginPage from './pages/auth/LoginPage';
+import AdminLayout from './pages/admin/AdminLayout';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import MembersPage from './pages/admin/MembersPage';
+import SubscriptionsPage from './pages/admin/SubscriptionsPage';
+import AttendancePage from './pages/admin/AttendancePage';
+import FinancialPage from './pages/admin/FinancialPage';
+import AnalyticsPage from './pages/admin/AnalyticsPage';
+import BranchesPage from './pages/admin/BranchesPage';
+import CoachesPage from './pages/admin/CoachesPage';
+import SkillsPage from './pages/admin/SkillsPage';
+import TrainingPlansPage from './pages/admin/TrainingPlansPage';
+import MessagesPage from './pages/admin/MessagesPage';
+import ProductsPage from './pages/admin/ProductsPage';
+import QualityPage from './pages/admin/QualityPage';
+import ReportsPage from './pages/admin/ReportsPage';
+import AuditPage from './pages/admin/AuditPage';
+import CoachLayout from './pages/coach/CoachLayout';
+import CoachDashboard from './pages/coach/CoachDashboard';
+import CoachAttendance from './pages/coach/CoachAttendance';
+import CoachStudents from './pages/coach/CoachStudents';
+import CoachPlans from './pages/coach/CoachPlans';
+import ClientLayout from './pages/client/ClientLayout';
+import ClientDashboard from './pages/client/ClientDashboard';
+import ClientSubscription from './pages/client/ClientSubscription';
+import ClientProgress from './pages/client/ClientProgress';
+import ClientSchedule from './pages/client/ClientSchedule';
+import ClientMessages from './pages/client/ClientMessages';
+import ClientStore from './pages/client/ClientStore';
+
+export const router = createBrowserRouter([
+  { path: '/', Component: LoginPage },
+  {
+    path: '/admin',
+    Component: AdminLayout,
+    children: [
+      { index: true, Component: AdminDashboard },
+      { path: 'members', Component: MembersPage },
+      { path: 'subscriptions', Component: SubscriptionsPage },
+      { path: 'attendance', Component: AttendancePage },
+      { path: 'financial', Component: FinancialPage },
+      { path: 'analytics', Component: AnalyticsPage },
+      { path: 'branches', Component: BranchesPage },
+      { path: 'coaches', Component: CoachesPage },
+      { path: 'skills', Component: SkillsPage },
+      { path: 'training-plans', Component: TrainingPlansPage },
+      { path: 'messages', Component: MessagesPage },
+      { path: 'products', Component: ProductsPage },
+      { path: 'quality', Component: QualityPage },
+      { path: 'reports', Component: ReportsPage },
+      { path: 'audit', Component: AuditPage },
+    ],
+  },
+  {
+    path: '/coach',
+    Component: CoachLayout,
+    children: [
+      { index: true, Component: CoachDashboard },
+      { path: 'attendance', Component: CoachAttendance },
+      { path: 'students', Component: CoachStudents },
+      { path: 'plans', Component: CoachPlans },
+    ],
+  },
+  {
+    path: '/client',
+    Component: ClientLayout,
+    children: [
+      { index: true, Component: ClientDashboard },
+      { path: 'subscription', Component: ClientSubscription },
+      { path: 'progress', Component: ClientProgress },
+      { path: 'schedule', Component: ClientSchedule },
+      { path: 'messages', Component: ClientMessages },
+      { path: 'store', Component: ClientStore },
+    ],
+  },
+]);
+
+===== routes.tsx =====
+import { createBrowserRouter, Navigate } from 'react-router';
+import LoginPage from './pages/auth/LoginPage';
+import AdminLayout from './pages/admin/AdminLayout';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import MembersPage from './pages/admin/Members';
+import MemberProfile from './pages/admin/MemberProfile';
+import SubscriptionsPage from './pages/admin/Subscriptions';
+import AttendancePage from './pages/admin/Attendance';
+import FinancialPage from './pages/admin/Financial';
+import AnalyticsPage from './pages/admin/Analytics';
+import BranchesPage from './pages/admin/Branches';
+import CoachesPage from './pages/admin/Coaches';
+import SkillsPage from './pages/admin/Skills';
+import TrainingPlansPage from './pages/admin/TrainingPlans';
+import MessagesPage from './pages/admin/Messages';
+import ProductsPage from './pages/admin/Products';
+import QualityPage from './pages/admin/Quality';
+import ReportsPage from './pages/admin/Reports';
+import AuditLogPage from './pages/admin/AuditLog';
+import CoachLayout from './pages/coach/CoachLayout';
+import CoachDashboard from './pages/coach/CoachDashboard';
+import CoachAttendance from './pages/coach/CoachAttendance';
+import CoachSwimmers from './pages/coach/CoachSwimmers';
+import ClientLayout from './pages/client/ClientLayout';
+import ClientDashboard from './pages/client/ClientDashboard';
+import ClientSubscription from './pages/client/ClientSubscription';
+import ClientProgress from './pages/client/ClientProgress';
+import ClientSchedule from './pages/client/ClientSchedule';
+import ClientMessages from './pages/client/ClientMessages';
+import ClientStore from './pages/client/ClientStore';
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <LoginPage />,
+  },
+  {
+    path: '/admin',
+    element: <AdminLayout />,
+    children: [
+      { index: true, element: <AdminDashboard /> },
+      { path: 'members', element: <MembersPage /> },
+      { path: 'members/:id', element: <MemberProfile /> },
+      { path: 'subscriptions', element: <SubscriptionsPage /> },
+      { path: 'attendance', element: <AttendancePage /> },
+      { path: 'financial', element: <FinancialPage /> },
+      { path: 'analytics', element: <AnalyticsPage /> },
+      { path: 'branches', element: <BranchesPage /> },
+      { path: 'coaches', element: <CoachesPage /> },
+      { path: 'skills', element: <SkillsPage /> },
+      { path: 'training-plans', element: <TrainingPlansPage /> },
+      { path: 'messages', element: <MessagesPage /> },
+      { path: 'products', element: <ProductsPage /> },
+      { path: 'quality', element: <QualityPage /> },
+      { path: 'reports', element: <ReportsPage /> },
+      { path: 'audit', element: <AuditLogPage /> },
+    ],
+  },
+  {
+    path: '/coach',
+    element: <CoachLayout />,
+    children: [
+      { index: true, element: <CoachDashboard /> },
+      { path: 'attendance', element: <CoachAttendance /> },
+      { path: 'swimmers', element: <CoachSwimmers /> },
+      { path: 'plans', element: <TrainingPlansPage /> },
+    ],
+  },
+  {
+    path: '/client',
+    element: <ClientLayout />,
+    children: [
+      { index: true, element: <ClientDashboard /> },
+      { path: 'subscription', element: <ClientSubscription /> },
+      { path: 'progress', element: <ClientProgress /> },
+      { path: 'schedule', element: <ClientSchedule /> },
+      { path: 'messages', element: <ClientMessages /> },
+      { path: 'store', element: <ClientStore /> },
+    ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" />,
+  },
+]);

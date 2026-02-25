@@ -1,0 +1,420 @@
+
+===== Quality.tsx =====
+import React, { useState } from 'react';
+import { Star, AlertCircle, CheckCircle, Clock, MessageSquare } from 'lucide-react';
+import { coachRatings, complaints, coaches, members } from '../../data/mockData';
+
+export default function QualityPage() {
+  const [complaintsList, setComplaintsList] = useState(complaints);
+  const [tab, setTab] = useState<'ratings' | 'complaints'>('ratings');
+  const [selectedComplaint, setSelectedComplaint] = useState<any>(null);
+  const [adminNote, setAdminNote] = useState('');
+
+  const getCoachAvgRating = (coachId: string) => {
+    const ratings = coachRatings.filter(r => r.coachId === coachId);
+    if (!ratings.length) return 0;
+    return (ratings.reduce((a, r) => a + r.rating, 0) / ratings.length).toFixed(1);
+  };
+
+  const getMember = (id: string) => members.find(m => m.id === id);
+  const getCoach = (id: string) => coaches.find(c => c.id === id);
+
+  const handleResolve = (id: string, status: 'in_progress' | 'resolved') => {
+    setComplaintsList(prev => prev.map(c => c.id === id ? { ...c, status, adminNote } : c));
+    setSelectedComplaint(null);
+    setAdminNote('');
+  };
+
+  const statusColor = (s: string) => s === 'open' ? 'bg-red-500/20 text-red-400' : s === 'in_progress' ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400';
+  const statusLabel = (s: string) => s === 'open' ? 'مفتوح' : s === 'in_progress' ? 'جاري المعالجة' : 'تم الحل';
+  const statusIcon = (s: string) => s === 'open' ? <AlertCircle className="w-4 h-4" /> : s === 'in_progress' ? <Clock className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />;
+
+  const overallAvg = (coachRatings.reduce((a, r) => a + r.rating, 0) / coachRatings.length).toFixed(1);
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-xl font-bold">مراقبة الجودة</h1>
+        <p className="text-gray-400 text-sm">متوسط التقييم العام: ⭐ {overallAvg}/5</p>
+      </div>
+
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit">
+        {[['ratings', 'تقييمات المدربين'], ['complaints', 'الشكاوى والملاحظات']].map(([t, l]) => (
+          <button key={t} onClick={() => setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'ratings' && (
+        <div className="space-y-4">
+          {/* Coach rating cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {coaches.map(coach => {
+              const avgRating = getCoachAvgRating(coach.id);
+              const ratings = coachRatings.filter(r => r.coachId === coach.id);
+              const dist = [5,4,3,2,1].map(s => ({
+                stars: s,
+                count: ratings.filter(r => r.rating === s).length,
+                pct: ratings.length > 0 ? (ratings.filter(r => r.rating === s).length / ratings.length) * 100 : 0,
+              }));
+
+              return (
+                <div key={coach.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-2xl">
+                      {coach.avatar}
+                    </div>
+                    <div>
+                      <h3 className="text-white font-bold">{coach.name}</h3>
+                      <p className="text-gray-400 text-sm">{coach.specialization}</p>
+                    </div>
+                    <div className="mr-auto text-center">
+                      <p className="text-yellow-400 text-2xl font-bold">{avgRating}</p>
+                      <div className="flex">
+                        {[1,2,3,4,5].map(s => <Star key={s} className={`w-3 h-3 ${s <= Math.round(Number(avgRating)) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-600'}`} />)}
+                      </div>
+                      <p className="text-gray-500 text-xs">{ratings.length} تقييم</p>
+                    </div>
+                  </div>
+
+                  {/* Distribution */}
+                  <div className="space-y-1.5 mb-4">
+                    {dist.map(d => (
+                      <div key={d.stars} className="flex items-center gap-2">
+                        <span className="text-gray-400 text-xs w-4">{d.stars}</span>
+                        <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
+                        <div className="flex-1 bg-slate-800 rounded-full h-1.5">
+                          <div className="bg-yellow-400 h-1.5 rounded-full" style={{ width: `${d.pct}%` }} />
+                        </div>
+                        <span className="text-gray-500 text-xs w-4">{d.count}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Recent comments */}
+                  {ratings.map(r => {
+                    const m = getMember(r.memberId);
+                    return (
+                      <div key={r.id} className="p-3 bg-slate-800/50 rounded-xl mb-2">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-white text-sm">{m?.name}</span>
+                          <div className="flex">
+                            {[1,2,3,4,5].map(s => <Star key={s} className={`w-3 h-3 ${s <= r.rating ? 'text-yellow-400 fill-yellow-400' : 'text-gray-600'}`} />)}
+                          </div>
+                          <span className="text-gray-500 text-xs mr-auto">{r.date}</span>
+                        </div>
+                        <p className="text-gray-400 text-sm">"{r.comment}"</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {tab === 'complaints' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Stats */}
+          <div className="lg:col-span-2 grid grid-cols-3 gap-3">
+            {[
+              { label: 'مفتوحة', count: complaintsList.filter(c => c.status === 'open').length, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
+              { label: 'جاري المعالجة', count: complaintsList.filter(c => c.status === 'in_progress').length, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
+              { label: 'تم الحل', count: complaintsList.filter(c => c.status === 'resolved').length, color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
+            ].map((s, i) => (
+              <div key={i} className={`bg-slate-900 border rounded-xl p-4 ${s.bg}`}>
+                <p className={`text-2xl font-bold ${s.color}`}>{s.count}</p>
+                <p className="text-gray-400 text-sm">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Complaints list */}
+          <div className="space-y-3">
+            {complaintsList.map(comp => {
+              const m = getMember(comp.memberId);
+              return (
+                <div
+                  key={comp.id}
+                  onClick={() => setSelectedComplaint(comp)}
+                  className={`bg-slate-900 border rounded-2xl p-4 cursor-pointer transition-all hover:border-slate-600 ${selectedComplaint?.id === comp.id ? 'border-cyan-500/50' : 'border-slate-800'}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${statusColor(comp.status)}`}>
+                      {statusIcon(comp.status)}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="text-white font-medium">{comp.subject}</p>
+                        <span className={`text-xs px-2 py-0.5 rounded-lg ${statusColor(comp.status)}`}>{statusLabel(comp.status)}</span>
+                      </div>
+                      <p className="text-gray-400 text-sm">{m?.name} — {comp.date}</p>
+                      <p className="text-gray-500 text-sm mt-1 truncate">{comp.description}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Selected complaint detail */}
+          {selectedComplaint && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-3">{selectedComplaint.subject}</h3>
+              <div className="space-y-3 mb-4">
+                <div className="flex justify-between">
+                  <span className="text-gray-400 text-sm">المتدرب</span>
+                  <span className="text-white text-sm">{getMember(selectedComplaint.memberId)?.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400 text-sm">التاريخ</span>
+                  <span className="text-white text-sm">{selectedComplaint.date}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400 text-sm">الحالة</span>
+                  <span className={`text-sm px-2 py-0.5 rounded ${statusColor(selectedComplaint.status)}`}>{statusLabel(selectedComplaint.status)}</span>
+                </div>
+              </div>
+              <div className="p-3 bg-slate-800 rounded-xl mb-4">
+                <p className="text-gray-300 text-sm leading-relaxed">{selectedComplaint.description}</p>
+              </div>
+              {selectedComplaint.adminNote && (
+                <div className="p-3 bg-cyan-500/10 border border-cyan-500/20 rounded-xl mb-4">
+                  <p className="text-cyan-300 text-sm">{selectedComplaint.adminNote}</p>
+                </div>
+              )}
+              {selectedComplaint.status !== 'resolved' && (
+                <div className="space-y-3">
+                  <textarea
+                    value={adminNote}
+                    onChange={e => setAdminNote(e.target.value)}
+                    placeholder="ملاحظة أو رد على الشكوى..."
+                    rows={3}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none resize-none"
+                  />
+                  <div className="flex gap-2">
+                    <button onClick={() => handleResolve(selectedComplaint.id, 'in_progress')} className="flex-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 py-2 rounded-xl text-sm font-medium transition-all">قيد المعالجة</button>
+                    <button onClick={() => handleResolve(selectedComplaint.id, 'resolved')} className="flex-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 py-2 rounded-xl text-sm font-medium transition-all">تم الحل</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== QualityPage.tsx =====
+import React, { useState } from 'react';
+import { Star, AlertCircle, CheckCircle, Clock, MessageSquare, Shield } from 'lucide-react';
+import { coachRatings, complaints, coaches, members } from '../../data/mockData';
+import { toast } from 'sonner';
+
+const complaintStatusColors: Record<string, string> = {
+  open: 'bg-red-500/20 text-red-400 border border-red-500/30',
+  in_progress: 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
+  resolved: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
+};
+const complaintStatusLabels: Record<string, string> = {
+  open: 'مفتوحة', in_progress: 'قيد المعالجة', resolved: 'محلولة',
+};
+
+export default function QualityPage() {
+  const [tab, setTab] = useState<'coaches' | 'complaints'>('coaches');
+  const [selectedComplaint, setSelectedComplaint] = useState<typeof complaints[0] | null>(null);
+  const [adminNote, setAdminNote] = useState('');
+
+  const getMember = (id: string) => members.find(m => m.id === id);
+  const getCoach = (id: string) => coaches.find(c => c.id === id);
+
+  const coachStats = coaches.map(c => {
+    const ratings = coachRatings.filter(r => r.coachId === c.id);
+    const avg = ratings.length ? ratings.reduce((s, r) => s + r.rating, 0) / ratings.length : 0;
+    return { ...c, avgRating: parseFloat(avg.toFixed(1)), ratingCount: ratings.length, allRatings: ratings };
+  }).sort((a, b) => b.avgRating - a.avgRating);
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-white text-2xl font-bold">لوحة مراقبة الجودة</h1>
+        <p className="text-gray-400 mt-1">تتبع تقييمات المدربين وإدارة الشكاوى</p>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-1"><Star className="w-4 h-4 text-amber-400" /><span className="text-gray-400 text-sm">متوسط التقييمات</span></div>
+          <div className="text-2xl font-bold text-amber-400">
+            {(coachRatings.reduce((s, r) => s + r.rating, 0) / coachRatings.length).toFixed(1)}
+          </div>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-1"><MessageSquare className="w-4 h-4 text-cyan-400" /><span className="text-gray-400 text-sm">إجمالي التقييمات</span></div>
+          <div className="text-2xl font-bold text-cyan-400">{coachRatings.length}</div>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-1"><AlertCircle className="w-4 h-4 text-red-400" /><span className="text-gray-400 text-sm">شكاوى مفتوحة</span></div>
+          <div className="text-2xl font-bold text-red-400">{complaints.filter(c => c.status === 'open').length}</div>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-1"><CheckCircle className="w-4 h-4 text-emerald-400" /><span className="text-gray-400 text-sm">شكاوى محلولة</span></div>
+          <div className="text-2xl font-bold text-emerald-400">{complaints.filter(c => c.status === 'resolved').length}</div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-slate-800">
+        {[{ id: 'coaches', label: 'تقييمات المدربين' }, { id: 'complaints', label: 'الشكاوى والملاحظات' }].map(t => (
+          <button key={t.id} onClick={() => setTab(t.id as any)}
+            className={`px-4 py-2.5 text-sm border-b-2 transition-all ${tab === t.id ? 'border-cyan-500 text-cyan-400' : 'border-transparent text-gray-400 hover:text-white'}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'coaches' && (
+        <div className="space-y-4">
+          {coachStats.map((coach, i) => (
+            <div key={coach.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <div className="flex items-center gap-4 mb-4">
+                <span className={`text-xl font-bold ${i === 0 ? 'text-amber-400' : i === 1 ? 'text-gray-300' : i === 2 ? 'text-amber-600' : 'text-gray-500'}`}>#{i + 1}</span>
+                <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-2xl">
+                  {coach.avatar}
+                </div>
+                <div className="flex-1">
+                  <div className="text-white font-bold">{coach.name}</div>
+                  <div className="text-gray-400 text-sm">{coach.specialization}</div>
+                </div>
+                <div className="text-right">
+                  <div className="flex items-center gap-1 justify-end mb-1">
+                    {[1,2,3,4,5].map(s => (
+                      <Star key={s} className={`w-5 h-5 ${s <= Math.round(coach.avgRating) ? 'fill-amber-400 text-amber-400' : 'text-gray-600'}`} />
+                    ))}
+                  </div>
+                  <div className="text-amber-400 text-lg font-bold">{coach.avgRating} / 5</div>
+                  <div className="text-gray-500 text-xs">{coach.ratingCount} تقييم</div>
+                </div>
+              </div>
+
+              {/* Rating bar */}
+              <div className="h-2 bg-slate-700 rounded-full overflow-hidden mb-4">
+                <div className="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full" style={{ width: `${(coach.avgRating / 5) * 100}%` }} />
+              </div>
+
+              {/* Rating breakdown */}
+              <div className="space-y-1">
+                {[5,4,3,2,1].map(star => {
+                  const count = coach.allRatings.filter(r => r.rating === star).length;
+                  const pct = coach.ratingCount ? (count / coach.ratingCount) * 100 : 0;
+                  return (
+                    <div key={star} className="flex items-center gap-2 text-xs">
+                      <span className="text-gray-400 w-4">{star}</span>
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      <div className="flex-1 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                        <div className="h-full bg-amber-400 rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="text-gray-400 w-6">{count}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Recent comments */}
+              <div className="mt-4 space-y-2">
+                {coach.allRatings.slice(0, 2).map(r => {
+                  const member = getMember(r.memberId);
+                  return (
+                    <div key={r.id} className="bg-slate-800 rounded-xl p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-white text-sm">{member?.name || '—'}</span>
+                        <div>{[...Array(r.rating)].map((_, i) => <span key={i} className="text-amber-400 text-xs">★</span>)}</div>
+                        <span className="text-gray-500 text-xs mr-auto">{r.date}</span>
+                      </div>
+                      <p className="text-gray-300 text-xs">{r.comment}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'complaints' && (
+        <div className="space-y-3">
+          {complaints.map(complaint => {
+            const member = getMember(complaint.memberId);
+            return (
+              <div key={complaint.id} className={`bg-slate-900 border rounded-2xl p-5 cursor-pointer hover:border-cyan-500/30 transition-all ${complaint.status === 'open' ? 'border-red-500/30' : 'border-slate-800'}`}
+                onClick={() => { setSelectedComplaint(complaint); setAdminNote(complaint.adminNote || ''); }}>
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <h3 className="text-white font-medium">{complaint.subject}</h3>
+                    <p className="text-gray-400 text-sm mt-1">{member?.name || '—'}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className={`text-xs px-2 py-1 rounded-full ${complaintStatusColors[complaint.status]}`}>
+                      {complaintStatusLabels[complaint.status]}
+                    </span>
+                    <span className="text-gray-500 text-xs">{complaint.date}</span>
+                  </div>
+                </div>
+                <p className="text-gray-300 text-sm">{complaint.description}</p>
+                {complaint.adminNote && (
+                  <div className="mt-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3">
+                    <div className="flex items-center gap-1 mb-1">
+                      <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-400 text-xs">رد الإدارة:</span>
+                    </div>
+                    <p className="text-gray-300 text-xs">{complaint.adminNote}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Complaint Detail Modal */}
+      {selectedComplaint && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setSelectedComplaint(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-white text-xl font-bold">تفاصيل الشكوى</h2>
+              <button onClick={() => setSelectedComplaint(null)} className="text-gray-400 hover:text-white text-2xl">×</button>
+            </div>
+            <div className="space-y-4">
+              <div className="bg-slate-800 rounded-xl p-4">
+                <div className="flex justify-between mb-2">
+                  <span className="text-white font-medium">{selectedComplaint.subject}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full ${complaintStatusColors[selectedComplaint.status]}`}>{complaintStatusLabels[selectedComplaint.status]}</span>
+                </div>
+                <p className="text-gray-300 text-sm">{selectedComplaint.description}</p>
+                <div className="text-gray-500 text-xs mt-2">{getMember(selectedComplaint.memberId)?.name} · {selectedComplaint.date}</div>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-sm mb-2">رد الإدارة</label>
+                <textarea rows={3} value={adminNote} onChange={e => setAdminNote(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none resize-none" />
+              </div>
+              <div className="flex gap-2">
+                {['open', 'in_progress', 'resolved'].map(status => (
+                  <button key={status} onClick={() => { toast.success('تم تحديث حالة الشكوى'); setSelectedComplaint(null); }}
+                    className={`flex-1 py-2 rounded-xl text-sm transition-all ${complaintStatusColors[status]} border`}>
+                    {complaintStatusLabels[status]}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => { toast.success('تم حفظ رد الإدارة'); setSelectedComplaint(null); }}
+                className="w-full bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-medium transition-all">
+                حفظ التحديث
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

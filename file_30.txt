@@ -1,0 +1,245 @@
+
+===== mockData.ts =====
+// Mock data removed - ready for real data
+
+export const members = [];
+export const subscriptions = [];
+export const attendance = [];
+export const financial = [];
+
+===== AdminDashboard.tsx =====
+import React from 'react';
+import { useNavigate } from 'react-router';
+import {
+  Users, DollarSign, TrendingUp, Calendar, AlertCircle,
+  CheckCircle, XCircle, Clock, ChevronLeft, Activity
+} from 'lucide-react';
+import {
+  LineChart, Line, AreaChart, Area, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+} from 'recharts';
+import {
+  members, subscriptions, financialRecords, attendanceRecords,
+  monthlyGrowth, levelDistribution, coaches, complaints
+} from '../../data/mockData';
+
+function StatCard({ title, value, sub, icon: Icon, color, onClick }: any) {
+  return (
+    <div
+      onClick={onClick}
+      className={`bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-start gap-4 ${onClick ? 'cursor-pointer hover:border-slate-600 transition-all' : ''}`}
+    >
+      <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
+        <Icon className="w-6 h-6 text-white" />
+      </div>
+      <div>
+        <p className="text-gray-400 text-sm">{title}</p>
+        <p className="text-white text-2xl font-bold mt-0.5">{value}</p>
+        {sub && <p className="text-gray-500 text-xs mt-0.5">{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+export default function AdminDashboard() {
+  const navigate = useNavigate();
+  const today = '2025-02-22';
+
+  const activeSubscriptions = subscriptions.filter(s => s.status === 'active').length;
+  const expiredSubscriptions = subscriptions.filter(s => s.status === 'expired').length;
+  const frozenSubscriptions = subscriptions.filter(s => s.status === 'frozen').length;
+  const pendingPayments = subscriptions.filter(s => s.amountPaid < s.totalAmount).length;
+
+  const totalIncome = financialRecords.filter(f => f.type === 'income').reduce((a, b) => a + b.amount, 0);
+  const totalExpenses = financialRecords.filter(f => f.type === 'expense').reduce((a, b) => a + b.amount, 0);
+  const netProfit = totalIncome - totalExpenses;
+
+  const todayAttendance = attendanceRecords.filter(a => a.date === today).length;
+  const openComplaints = complaints.filter(c => c.status === 'open').length;
+
+  // Recent activities
+  const recentAttendance = [...attendanceRecords]
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+    .slice(0, 5);
+
+  const getMemberName = (id: string) => members.find(m => m.id === id)?.name || 'غير معروف';
+
+  const incomeData = financialRecords.filter(f => f.type === 'income');
+  const expenseData = financialRecords.filter(f => f.type === 'expense');
+
+  const branchFinancial = [
+    { name: 'فرع المعادي', income: incomeData.filter(f => f.branchId === 'b1').reduce((a, b) => a + b.amount, 0) },
+    { name: 'فرع المهندسين', income: incomeData.filter(f => f.branchId === 'b2').reduce((a, b) => a + b.amount, 0) },
+  ];
+
+  const avgRating = (coaches.reduce((a, b) => a + b.rating, 0) / coaches.length).toFixed(1);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-white text-2xl font-bold">لوحة التحكم الرئيسية</h1>
+        <p className="text-gray-400 text-sm mt-1">مرحباً بك في نظام AM SWIM — الأحد، 22 فبراير 2025</p>
+      </div>
+
+      {/* Quick alerts */}
+      {(openComplaints > 0 || pendingPayments > 0) && (
+        <div className="flex flex-wrap gap-3">
+          {pendingPayments > 0 && (
+            <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-400" />
+              <span className="text-amber-300 text-sm">{pendingPayments} اشتراكات بها أقساط معلقة</span>
+            </div>
+          )}
+          {openComplaints > 0 && (
+            <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-2.5">
+              <AlertCircle className="w-4 h-4 text-red-400" />
+              <span className="text-red-300 text-sm">{openComplaints} شكاوى مفتوحة تحتاج متابعة</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard title="إجمالي المتدربين" value={members.length} sub="عبر جميع الفروع" icon={Users} color="bg-blue-600" onClick={() => navigate('/admin/members')} />
+        <StatCard title="الاشتراكات النشطة" value={activeSubscriptions} sub={`${expiredSubscriptions} منتهية، ${frozenSubscriptions} مجمدة`} icon={CheckCircle} color="bg-emerald-600" onClick={() => navigate('/admin/subscriptions')} />
+        <StatCard title="الإيراد الشهري" value={`${totalIncome.toLocaleString()} ج.م`} sub={`صافي: ${netProfit.toLocaleString()} ج.م`} icon={DollarSign} color="bg-cyan-600" onClick={() => navigate('/admin/financial')} />
+        <StatCard title="حضور اليوم" value={todayAttendance} sub="حصة تدريبية" icon={Calendar} color="bg-purple-600" onClick={() => navigate('/admin/attendance')} />
+      </div>
+
+      {/* Charts row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Growth chart */}
+        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">نمو المشتركين والإيرادات</h3>
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={monthlyGrowth}>
+              <defs>
+                <linearGradient id="colorMembers" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="#22d3ee" stopOpacity={0}/>
+                </linearGradient>
+                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 11 }} />
+              <YAxis yAxisId="left" tick={{ fill: '#64748b', fontSize: 11 }} />
+              <YAxis yAxisId="right" orientation="left" hide />
+              <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} />
+              <Area yAxisId="left" type="monotone" dataKey="members" stroke="#22d3ee" fill="url(#colorMembers)" name="المتدربون" strokeWidth={2} />
+              <Area yAxisId="left" type="monotone" dataKey="revenue" stroke="#3b82f6" fill="url(#colorRevenue)" name="الإيراد" strokeWidth={2} />
+              <Legend wrapperStyle={{ color: '#94a3b8', fontSize: '12px' }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Level distribution */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">توزيع المستويات</h3>
+          <ResponsiveContainer width="100%" height={180}>
+            <PieChart>
+              <Pie data={levelDistribution} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="value">
+                {levelDistribution.map((entry, index) => (
+                  <Cell key={index} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="space-y-1.5 mt-2">
+            {levelDistribution.map((item, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="text-gray-400">{item.name}</span>
+                </div>
+                <span className="text-white font-medium">{item.value}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Recent attendance */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-white font-bold">آخر سجلات الحضور</h3>
+            <button onClick={() => navigate('/admin/attendance')} className="text-cyan-400 text-sm flex items-center gap-1 hover:text-cyan-300">
+              عرض الكل <ChevronLeft className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {recentAttendance.map(record => (
+              <div key={record.id} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs ${
+                  record.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' :
+                  record.status === 'late' ? 'bg-amber-500/20 text-amber-400' :
+                  'bg-red-500/20 text-red-400'
+                }`}>
+                  {record.status === 'present' ? '✓' : record.status === 'late' ? '~' : '✗'}
+                </div>
+                <div className="flex-1">
+                  <p className="text-white text-sm">{getMemberName(record.memberId)}</p>
+                  <p className="text-gray-500 text-xs">{record.date} - {record.time}</p>
+                </div>
+                <span className={`text-xs px-2 py-1 rounded-lg ${record.checkedBy === 'qr' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                  {record.checkedBy === 'qr' ? 'QR' : 'يدوي'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Quick stats */}
+        <div className="space-y-4">
+          {/* Financial summary */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-3">الملخص المالي (فبراير)</h3>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="text-center p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
+                <p className="text-emerald-400 text-lg font-bold">{totalIncome.toLocaleString()}</p>
+                <p className="text-gray-400 text-xs mt-0.5">إيرادات</p>
+              </div>
+              <div className="text-center p-3 bg-red-500/10 rounded-xl border border-red-500/20">
+                <p className="text-red-400 text-lg font-bold">{totalExpenses.toLocaleString()}</p>
+                <p className="text-gray-400 text-xs mt-0.5">مصروفات</p>
+              </div>
+              <div className="text-center p-3 bg-cyan-500/10 rounded-xl border border-cyan-500/20">
+                <p className="text-cyan-400 text-lg font-bold">{netProfit.toLocaleString()}</p>
+                <p className="text-gray-400 text-xs mt-0.5">صافي</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Coaches overview */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-3">أداء المدربين</h3>
+            <div className="space-y-2">
+              {coaches.map(coach => (
+                <div key={coach.id} className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-slate-700 rounded-lg flex items-center justify-center text-sm">
+                    {coach.avatar}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-white text-sm">{coach.name}</p>
+                    <p className="text-gray-500 text-xs">{coach.sessionsCount} حصة</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-yellow-400">⭐</span>
+                    <span className="text-white text-sm font-bold">{coach.rating}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

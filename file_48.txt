@@ -1,0 +1,236 @@
+
+===== ClientProgress.tsx =====
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { members, memberSkills, skills, trainingPlans, subscriptions } from '../../data/mockData';
+import { TrendingUp, Star, CheckCircle, BookOpen } from 'lucide-react';
+
+export default function ClientProgress() {
+  const { user } = useAuth();
+  const memberId = user?.memberId || 'm1';
+  const member = members.find(m => m.id === memberId);
+  const sub = subscriptions.find(s => s.id === member?.subscriptionId);
+  const mSkills = memberSkills.filter(ms => ms.memberId === memberId);
+  const acquiredSkills = mSkills.filter(ms => ms.acquired);
+  const myPlan = trainingPlans.find(p => p.coachId === sub?.coachId);
+
+  const progressPct = mSkills.length > 0 ? Math.round((acquiredSkills.length / mSkills.length) * 100) : 0;
+
+  const levelOrder = ['مبتدئ', 'متوسط', 'متقدم', 'محترف'];
+  const currentLevelIndex = levelOrder.indexOf(member?.level || 'مبتدئ');
+
+  const getSkillByLevel = (level: string) => {
+    return mSkills.map(ms => {
+      const skill = skills.find(s => s.id === ms.skillId && s.level === level);
+      return skill ? { ...ms, skill } : null;
+    }).filter(Boolean);
+  };
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-white text-xl font-bold">تقدمي ومهاراتي</h1>
+
+      {/* Level progress */}
+      <div className="bg-gradient-to-l from-cyan-600 to-blue-700 rounded-2xl p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <TrendingUp className="w-6 h-6 text-white" />
+          <h3 className="text-white font-bold text-lg">مستوى {member?.level}</h3>
+        </div>
+
+        {/* Level steps */}
+        <div className="flex items-center gap-1 mb-4">
+          {levelOrder.map((level, i) => (
+            <React.Fragment key={level}>
+              <div className={`flex flex-col items-center gap-1 ${i <= currentLevelIndex ? 'opacity-100' : 'opacity-40'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${i < currentLevelIndex ? 'bg-white text-blue-700' : i === currentLevelIndex ? 'bg-white/80 text-blue-700 ring-2 ring-white' : 'bg-white/20 text-white'}`}>
+                  {i < currentLevelIndex ? '✓' : i + 1}
+                </div>
+                <span className="text-white text-xs hidden sm:block">{level}</span>
+              </div>
+              {i < levelOrder.length - 1 && (
+                <div className={`flex-1 h-0.5 ${i < currentLevelIndex ? 'bg-white' : 'bg-white/20'}`} />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {/* Progress bar */}
+        <div>
+          <div className="flex justify-between text-sm text-blue-100 mb-1.5">
+            <span>تقدم المستوى الحالي</span>
+            <span className="font-bold">{progressPct}%</span>
+          </div>
+          <div className="w-full bg-white/20 rounded-full h-3">
+            <div className="bg-white h-3 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+          </div>
+          <p className="text-blue-200 text-xs mt-1">{acquiredSkills.length} من {mSkills.length} مهارة مكتسبة</p>
+        </div>
+      </div>
+
+      {/* Training Plan */}
+      {myPlan && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-3 flex items-center gap-2">
+            <Star className="w-4 h-4 text-amber-400" /> خطة التدريب — {myPlan.month} {myPlan.year}
+          </h3>
+          <div className="space-y-2">
+            <h4 className="text-gray-400 text-sm">أهداف الشهر:</h4>
+            {myPlan.goals.map((goal, i) => (
+              <div key={i} className="flex items-center gap-2 p-2.5 bg-slate-800/50 rounded-xl">
+                <div className="w-6 h-6 bg-cyan-500/20 rounded-lg flex items-center justify-center text-xs text-cyan-400 font-bold">{i + 1}</div>
+                <span className="text-gray-200 text-sm">{goal}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Skills by level */}
+      {levelOrder.map(level => {
+        const levelSkills = skills.filter(s => s.level === level);
+        if (levelSkills.length === 0) return null;
+        return (
+          <div key={level} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-800 flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-white font-bold">مستوى {level}</h3>
+              <span className="text-gray-500 text-sm mr-auto">
+                {levelSkills.filter(s => mSkills.find(ms => ms.skillId === s.id && ms.acquired)).length}/{levelSkills.length}
+              </span>
+            </div>
+            <div className="divide-y divide-slate-800">
+              {levelSkills.map(skill => {
+                const ms = mSkills.find(ms => ms.skillId === skill.id);
+                return (
+                  <div key={skill.id} className="px-5 py-3 flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${ms?.acquired ? 'bg-emerald-500/20 text-emerald-400' : level === member?.level ? 'bg-slate-700 text-gray-400' : 'bg-slate-800/50 text-gray-600'}`}>
+                      {ms?.acquired ? <CheckCircle className="w-4 h-4" /> : <div className="w-2 h-2 rounded-full bg-current" />}
+                    </div>
+                    <div className="flex-1">
+                      <p className={`text-sm ${ms?.acquired ? 'text-white' : level === member?.level ? 'text-gray-400' : 'text-gray-600'}`}>{skill.nameAr}</p>
+                      <p className="text-gray-600 text-xs">{skill.category}</p>
+                    </div>
+                    {ms?.date && <span className="text-emerald-500 text-xs">{ms.date}</span>}
+                    {ms?.coachNote && <span className="text-gray-500 text-xs">"{ms.coachNote}"</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+===== ClientSchedule.tsx =====
+import React from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { attendanceRecords, members, subscriptions, coaches } from '../../data/mockData';
+import { Calendar, Clock, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+
+const weekSchedule = [
+  { day: 'السبت', date: '2025-02-22', sessions: [{ time: '09:00', type: 'تدريب جماعي', lane: '3', duration: '60 دقيقة' }] },
+  { day: 'الاثنين', date: '2025-02-24', sessions: [{ time: '09:00', type: 'تدريب جماعي', lane: '3', duration: '60 دقيقة' }] },
+  { day: 'الأربعاء', date: '2025-02-26', sessions: [{ time: '09:00', type: 'تدريب جماعي', lane: '3', duration: '60 دقيقة' }] },
+];
+
+export default function ClientSchedule() {
+  const { user } = useAuth();
+  const memberId = user?.memberId || 'm1';
+  const member = members.find(m => m.id === memberId);
+  const sub = subscriptions.find(s => s.id === member?.subscriptionId);
+  const coach = coaches.find(c => c.id === sub?.coachId);
+
+  const myAttendance = attendanceRecords.filter(a => a.memberId === memberId);
+
+  const statusIcon = (s: string) => s === 'present' ? <CheckCircle className="w-4 h-4 text-emerald-400" /> : s === 'late' ? <AlertCircle className="w-4 h-4 text-amber-400" /> : <XCircle className="w-4 h-4 text-red-400" />;
+  const statusLabel = (s: string) => s === 'present' ? 'حضر' : s === 'late' ? 'متأخر' : 'غاب';
+  const statusColor = (s: string) => s === 'present' ? 'text-emerald-400' : s === 'late' ? 'text-amber-400' : 'text-red-400';
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-white text-xl font-bold">جدولي التدريبي</h1>
+
+      {/* Coach info */}
+      {coach && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-2xl">
+            {coach.avatar}
+          </div>
+          <div>
+            <p className="text-white font-bold">مدربي: {coach.name}</p>
+            <p className="text-gray-400 text-sm">{coach.specialization}</p>
+            <div className="flex items-center gap-1 mt-0.5">
+              {'⭐'.repeat(Math.round(coach.rating))}
+              <span className="text-gray-400 text-xs mr-1">{coach.rating}/5</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* This week's schedule */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-800 flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-cyan-400" />
+          <h3 className="text-white font-bold">جدول هذا الأسبوع</h3>
+        </div>
+        <div className="divide-y divide-slate-800">
+          {weekSchedule.map((day, i) => (
+            <div key={i} className="px-5 py-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="text-white font-bold">{day.day}</p>
+                  <p className="text-gray-500 text-xs">{day.date}</p>
+                </div>
+                {day.date === '2025-02-22' && <span className="text-xs px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded-lg border border-cyan-500/30">اليوم</span>}
+              </div>
+              {day.sessions.map((session, j) => (
+                <div key={j} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl">
+                  <div className="w-10 h-10 bg-cyan-500/10 rounded-xl flex items-center justify-center">
+                    <Clock className="w-5 h-5 text-cyan-400" />
+                  </div>
+                  <div>
+                    <p className="text-white text-sm font-medium">{session.type}</p>
+                    <p className="text-gray-400 text-xs">{session.time} — {session.duration}</p>
+                    <p className="text-gray-500 text-xs">الحارة: {session.lane}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Attendance history */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-800">
+          <h3 className="text-white font-bold">سجل الحضور الكامل</h3>
+          <div className="flex gap-4 mt-2 text-sm">
+            <span className="text-emerald-400">{myAttendance.filter(a => a.status === 'present').length} حضور</span>
+            <span className="text-red-400">{myAttendance.filter(a => a.status === 'absent').length} غياب</span>
+            <span className="text-amber-400">{myAttendance.filter(a => a.status === 'late').length} تأخير</span>
+          </div>
+        </div>
+        {myAttendance.length > 0 ? (
+          <div className="divide-y divide-slate-800">
+            {[...myAttendance].sort((a, b) => b.date.localeCompare(a.date)).map(att => (
+              <div key={att.id} className="px-5 py-3 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center">
+                  {statusIcon(att.status)}
+                </div>
+                <div className="flex-1">
+                  <p className="text-white text-sm">{att.sessionType}</p>
+                  <p className="text-gray-500 text-xs">{att.date} — {att.time}</p>
+                </div>
+                <span className={`text-sm font-medium ${statusColor(att.status)}`}>{statusLabel(att.status)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-gray-500">لا يوجد سجل حضور</div>
+        )}
+      </div>
+    </div>
+  );
+}

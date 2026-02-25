@@ -1,0 +1,555 @@
+
+===== AnalyticsPage.tsx =====
+import React, { useState } from 'react';
+import {
+  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
+  CartesianGrid, Tooltip, ResponsiveContainer, Legend
+} from 'recharts';
+import { TrendingUp, Users, AlertTriangle, Activity } from 'lucide-react';
+import { monthlyGrowth, weeklyHeatmap, levelDistribution, members, coaches, coachRatings, attendanceRecords } from '../../data/mockData';
+
+const heatColors = (val: number) => {
+  if (val >= 30) return 'bg-red-500 text-white';
+  if (val >= 22) return 'bg-orange-500 text-white';
+  if (val >= 15) return 'bg-amber-400 text-white';
+  if (val >= 10) return 'bg-yellow-300 text-black';
+  if (val >= 5) return 'bg-cyan-300 text-black';
+  return 'bg-slate-700 text-gray-400';
+};
+
+const timeSlots = ['6-8', '8-10', '10-12', '12-14', '14-16', '16-18', '18-20'];
+
+const churnData = [
+  { month: 'سبتمبر', joined: 8, left: 2, churn: 2.5 },
+  { month: 'أكتوبر', joined: 10, left: 3, churn: 3.2 },
+  { month: 'نوفمبر', joined: 7, left: 2, churn: 2.8 },
+  { month: 'ديسمبر', joined: 9, left: 4, churn: 4.1 },
+  { month: 'يناير', joined: 12, left: 3, churn: 3.0 },
+  { month: 'فبراير', joined: 11, left: 2, churn: 2.2 },
+];
+
+export default function AnalyticsPage() {
+  const [activeTab, setActiveTab] = useState<'growth' | 'heatmap' | 'churn' | 'coaches'>('growth');
+
+  const coachPerformance = coaches.map(c => {
+    const ratings = coachRatings.filter(r => r.coachId === c.id);
+    const avgRating = ratings.length ? ratings.reduce((s, r) => s + r.rating, 0) / ratings.length : 0;
+    const sessions = attendanceRecords.filter(a => a.coachId === c.id).length;
+    return { ...c, avgRating: parseFloat(avgRating.toFixed(1)), sessions, reviewCount: ratings.length };
+  });
+
+  const tabs = [
+    { id: 'growth', label: 'نمو المشتركين' },
+    { id: 'heatmap', label: 'خريطة الذروة' },
+    { id: 'churn', label: 'معدل التسرب' },
+    { id: 'coaches', label: 'أداء المدربين' },
+  ] as const;
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-white text-2xl font-bold">التحليلات المتقدمة</h1>
+        <p className="text-gray-400 mt-1">رؤية شاملة على أداء الأكاديمية</p>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'إجمالي المتدربين', value: members.length, change: '+8.5%', icon: Users, color: 'text-cyan-400' },
+          { label: 'معدل الحضور', value: '87%', change: '+2.3%', icon: Activity, color: 'text-emerald-400' },
+          { label: 'معدل التسرب', value: '2.2%', change: '-0.8%', icon: TrendingUp, color: 'text-amber-400' },
+          { label: 'توقع الشهر القادم', value: '86', change: '+10%', icon: AlertTriangle, color: 'text-violet-400' },
+        ].map((kpi, i) => (
+          <div key={i} className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <kpi.icon className={`w-4 h-4 ${kpi.color}`} />
+              <span className="text-gray-400 text-xs">{kpi.label}</span>
+            </div>
+            <div className={`text-2xl font-bold ${kpi.color}`}>{kpi.value}</div>
+            <div className={`text-xs mt-1 ${kpi.change.startsWith('+') ? 'text-emerald-400' : 'text-red-400'}`}>{kpi.change} عن الشهر الماضي</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="flex border-b border-slate-800 overflow-x-auto">
+          {tabs.map(tab => (
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+              className={`px-5 py-3 text-sm whitespace-nowrap transition-all border-b-2 ${activeTab === tab.id ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' : 'border-transparent text-gray-400 hover:text-white'}`}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="p-5">
+          {activeTab === 'growth' && (
+            <div>
+              <h3 className="text-white font-bold mb-4">نمو المشتركين والإيرادات الشهرية</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <AreaChart data={monthlyGrowth}>
+                  <defs>
+                    <linearGradient id="gMem" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#22d3ee" stopOpacity={0}/>
+                    </linearGradient>
+                    <linearGradient id="gRev" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="month" stroke="#64748b" tick={{ fill: '#94a3b8' }} />
+                  <YAxis stroke="#64748b" tick={{ fill: '#94a3b8' }} />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }} />
+                  <Legend />
+                  <Area type="monotone" dataKey="members" stroke="#22d3ee" fill="url(#gMem)" name="المتدربون" strokeWidth={2} />
+                  <Area type="monotone" dataKey="revenue" stroke="#0ea5e9" fill="url(#gRev)" name="الإيرادات" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-slate-800 rounded-xl p-4">
+                  <h4 className="text-white font-medium mb-3">توزيع المستويات</h4>
+                  <ResponsiveContainer width="100%" height={180}>
+                    <PieChart>
+                      <Pie data={levelDistribution} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={({ name, value }) => `${name}: ${value}%`} labelLine={false}>
+                        {levelDistribution.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                      </Pie>
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="bg-slate-800 rounded-xl p-4">
+                  <h4 className="text-white font-medium mb-3">توقعات الشهر القادم</h4>
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-400 text-sm">المتدربون المتوقعون</span>
+                      <span className="text-cyan-400 font-bold">86</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-400 text-sm">الإيرادات المتوقعة</span>
+                      <span className="text-emerald-400 font-bold">98,000 ج</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-400 text-sm">تجديد متوقع</span>
+                      <span className="text-amber-400 font-bold">32 اشتراك</span>
+                    </div>
+                    <div className="mt-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl">
+                      <p className="text-amber-400 text-sm">💡 اقتراح: فتح مجموعة جديدة لمستوى المبتدئين بسبب ارتفاع الطلب</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'heatmap' && (
+            <div>
+              <h3 className="text-white font-bold mb-2">خريطة الحرارة — أوقات الذروة</h3>
+              <p className="text-gray-400 text-sm mb-4">عدد المتدربين في كل وقت خلال الأسبوع</p>
+              <div className="overflow-x-auto">
+                <div className="min-w-[600px]">
+                  {/* Header */}
+                  <div className="grid grid-cols-8 gap-1 mb-1">
+                    <div className="text-gray-500 text-xs p-2">اليوم</div>
+                    {timeSlots.map(t => (
+                      <div key={t} className="text-center text-gray-400 text-xs p-2">{t}</div>
+                    ))}
+                  </div>
+                  {/* Rows */}
+                  {weeklyHeatmap.map((row, i) => (
+                    <div key={i} className="grid grid-cols-8 gap-1 mb-1">
+                      <div className="text-gray-300 text-xs p-2 flex items-center">{row.day}</div>
+                      {timeSlots.map(slot => {
+                        const val = (row as any)[slot] || 0;
+                        return (
+                          <div key={slot} className={`${heatColors(val)} rounded-lg p-2 text-center text-xs font-bold transition-all cursor-default`} title={`${val} متدرب`}>
+                            {val}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex gap-3 mt-4 flex-wrap">
+                <span className="text-xs text-gray-400">مقياس الألوان:</span>
+                {[
+                  { color: 'bg-slate-700', label: 'أقل من 5' },
+                  { color: 'bg-cyan-300', label: '5-9' },
+                  { color: 'bg-yellow-300', label: '10-14' },
+                  { color: 'bg-amber-400', label: '15-21' },
+                  { color: 'bg-orange-500', label: '22-29' },
+                  { color: 'bg-red-500', label: '30+' },
+                ].map((c, i) => (
+                  <div key={i} className="flex items-center gap-1">
+                    <div className={`w-4 h-4 rounded ${c.color}`} />
+                    <span className="text-xs text-gray-400">{c.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'churn' && (
+            <div>
+              <h3 className="text-white font-bold mb-4">معدل التسرب الشهري</h3>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={churnData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="month" stroke="#64748b" tick={{ fill: '#94a3b8' }} />
+                  <YAxis stroke="#64748b" tick={{ fill: '#94a3b8' }} />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', color: '#fff' }} />
+                  <Bar dataKey="joined" fill="#10b981" name="انضموا" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="left" fill="#ef4444" name="تركوا" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+              <div className="mt-4 grid grid-cols-3 gap-4">
+                {churnData.slice(-3).map((d, i) => (
+                  <div key={i} className="bg-slate-800 rounded-xl p-3">
+                    <div className="text-gray-400 text-xs">{d.month}</div>
+                    <div className="text-white font-bold mt-1">{d.churn}%</div>
+                    <div className="text-gray-500 text-xs">معدل التسرب</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'coaches' && (
+            <div>
+              <h3 className="text-white font-bold mb-4">أداء المدربين</h3>
+              <div className="space-y-3">
+                {coachPerformance.sort((a, b) => b.avgRating - a.avgRating).map((coach, i) => (
+                  <div key={coach.id} className="bg-slate-800 rounded-xl p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="text-2xl">{i + 1}</div>
+                      <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-2xl">
+                        {coach.avatar}
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-white font-medium">{coach.name}</div>
+                        <div className="text-gray-400 text-sm">{coach.specialization}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="flex items-center gap-1 justify-end">
+                          {[1,2,3,4,5].map(s => (
+                            <span key={s} className={`text-lg ${s <= Math.round(coach.avgRating) ? 'text-amber-400' : 'text-gray-600'}`}>★</span>
+                          ))}
+                          <span className="text-amber-400 font-bold mr-1">{coach.avgRating}</span>
+                        </div>
+                        <div className="text-gray-400 text-xs mt-1">{coach.sessions} حصة · {coach.reviewCount} تقييم</div>
+                      </div>
+                    </div>
+                    <div className="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full" style={{ width: `${(coach.avgRating / 5) * 100}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== Attendance.tsx =====
+import React, { useState, useRef } from 'react';
+import { QrCode, CheckCircle, XCircle, Search, Plus, Camera } from 'lucide-react';
+import { members, attendanceRecords, subscriptions, coaches } from '../../data/mockData';
+import { QRCodeSVG } from 'qrcode.react';
+
+export default function AttendancePage() {
+  const [scanResult, setScanResult] = useState<any>(null);
+  const [scanSuccess, setScanSuccess] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [manualId, setManualId] = useState('');
+  const [todayRecords, setTodayRecords] = useState(attendanceRecords.filter(a => a.date === '2025-02-22'));
+  const [tab, setTab] = useState<'scanner' | 'log' | 'manual'>('scanner');
+  const [filter, setFilter] = useState('');
+  const audioCtx = useRef<AudioContext | null>(null);
+
+  const playBeep = (success: boolean) => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = success ? 880 : 440;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.3);
+    } catch(e) {}
+  };
+
+  const simulateScan = (memberId: string) => {
+    const member = members.find(m => m.id === memberId || m.memberNumber === memberId);
+    if (!member) {
+      setScanResult({ error: 'المتدرب غير موجود' });
+      setScanSuccess(false);
+      playBeep(false);
+      return;
+    }
+    const sub = subscriptions.find(s => s.id === member.subscriptionId);
+    if (!sub || sub.status !== 'active') {
+      setScanResult({ member, error: 'لا يوجد اشتراك نشط' });
+      setScanSuccess(false);
+      playBeep(false);
+      return;
+    }
+    if (sub.sessionsUsed >= sub.totalSessions) {
+      setScanResult({ member, error: 'الحصص منتهية' });
+      setScanSuccess(false);
+      playBeep(false);
+      return;
+    }
+
+    // Add attendance
+    const newRecord = {
+      id: 'a' + Date.now(),
+      memberId: member.id,
+      date: '2025-02-22',
+      time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      sessionType: 'تدريب جماعي',
+      coachId: sub.coachId,
+      status: 'present' as const,
+      checkedBy: 'qr' as const,
+    };
+    setTodayRecords(prev => [newRecord, ...prev]);
+    setScanResult({ member, sub, sessionsRemaining: sub.totalSessions - sub.sessionsUsed - 1 });
+    setScanSuccess(true);
+    playBeep(true);
+  };
+
+  const handleManualAdd = () => {
+    if (!manualId) return;
+    const member = members.find(m => m.memberNumber === manualId || m.name.includes(manualId));
+    if (member) simulateScan(member.id);
+    setManualId('');
+  };
+
+  const getMemberName = (id: string) => members.find(m => m.id === id)?.name || 'غير معروف';
+  const getMemberNumber = (id: string) => members.find(m => m.id === id)?.memberNumber || '-';
+  const getMemberAvatar = (id: string) => members.find(m => m.id === id)?.avatar || '👤';
+
+  const filteredRecords = todayRecords.filter(r => {
+    const name = getMemberName(r.memberId);
+    return !filter || name.includes(filter) || getMemberNumber(r.memberId).includes(filter);
+  });
+
+  const presentCount = todayRecords.filter(r => r.status === 'present').length;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">تسجيل الحضور</h1>
+          <p className="text-gray-400 text-sm">الأحد، 22 فبراير 2025 — {presentCount} متدرب حضروا اليوم</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit">
+        {[['scanner', 'ماسح QR'], ['manual', 'تسجيل يدوي'], ['log', 'سجل اليوم']].map(([t, l]) => (
+          <button key={t} onClick={() => setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'scanner' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Scanner */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <h3 className="text-white font-bold mb-4 flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-cyan-400" /> ماسح QR Code
+            </h3>
+
+            {/* Scanner simulation */}
+            <div className="bg-slate-800 rounded-2xl p-8 text-center mb-4 border-2 border-dashed border-slate-600">
+              <div className="relative inline-block">
+                <div className="w-40 h-40 border-4 border-cyan-500 rounded-2xl flex items-center justify-center bg-black/30">
+                  <Camera className="w-12 h-12 text-cyan-500/50" />
+                </div>
+                {scanning && (
+                  <div className="absolute inset-0 overflow-hidden rounded-2xl">
+                    <div className="absolute w-full h-0.5 bg-cyan-500 animate-bounce" style={{ top: '50%' }} />
+                  </div>
+                )}
+              </div>
+              <p className="text-gray-400 text-sm mt-3">محاكاة الكاميرا — اختر متدرباً للمسح</p>
+            </div>
+
+            {/* Quick scan buttons */}
+            <div>
+              <p className="text-gray-400 text-sm mb-3">اضغط على متدرب لمحاكاة مسح QR:</p>
+              <div className="grid grid-cols-2 gap-2">
+                {members.slice(0, 6).map(m => (
+                  <button
+                    key={m.id}
+                    onClick={() => simulateScan(m.id)}
+                    className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-3 text-sm transition-all text-right"
+                  >
+                    <span className="text-xl">{m.avatar}</span>
+                    <div>
+                      <p className="text-white text-xs font-medium">{m.name.split(' ')[0]}</p>
+                      <p className="text-cyan-400 text-xs font-mono">{m.memberNumber}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Result */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <h3 className="text-white font-bold mb-4">نتيجة المسح</h3>
+            {!scanResult ? (
+              <div className="text-center py-12 text-gray-500">
+                <QrCode className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                <p>في انتظار مسح QR...</p>
+              </div>
+            ) : scanResult.error && !scanResult.member ? (
+              <div className="flex flex-col items-center gap-3 py-8">
+                <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center">
+                  <XCircle className="w-8 h-8 text-red-400" />
+                </div>
+                <p className="text-red-400 font-bold text-lg">{scanResult.error}</p>
+              </div>
+            ) : (
+              <div>
+                {scanSuccess ? (
+                  <div className="flex flex-col items-center gap-3 mb-6">
+                    <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center">
+                      <CheckCircle className="w-8 h-8 text-emerald-400" />
+                    </div>
+                    <p className="text-emerald-400 font-bold text-lg">تم تسجيل الحضور ✓</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-3 mb-6">
+                    <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center">
+                      <XCircle className="w-8 h-8 text-red-400" />
+                    </div>
+                    <p className="text-red-400 font-bold text-lg">{scanResult.error}</p>
+                  </div>
+                )}
+
+                {scanResult.member && (
+                  <div className="bg-slate-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center text-3xl">
+                        {scanResult.member.avatar}
+                      </div>
+                      <div>
+                        <p className="text-white font-bold text-lg">{scanResult.member.name}</p>
+                        <p className="text-cyan-400 font-mono text-sm">{scanResult.member.memberNumber}</p>
+                        <p className="text-gray-400 text-sm">{scanResult.member.level}</p>
+                      </div>
+                    </div>
+                    {scanResult.sub && (
+                      <div className="space-y-2 pt-3 border-t border-slate-700">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-400">الحصص المتبقية:</span>
+                          <span className="text-white font-bold">{scanResult.sessionsRemaining}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-400">حالة الاشتراك:</span>
+                          <span className="text-emerald-400">نشط</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'manual' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-white font-bold mb-4">تسجيل حضور يدوي</h3>
+          <div className="flex gap-3 mb-6">
+            <input
+              value={manualId}
+              onChange={e => setManualId(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleManualAdd()}
+              placeholder="ابحث بالاسم أو رقم العضوية..."
+              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-500"
+            />
+            <button onClick={handleManualAdd} className="bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-3 rounded-xl font-bold transition-all">
+              تسجيل
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {members.map(m => {
+              const sub = subscriptions.find(s => s.id === m.subscriptionId);
+              const alreadyPresent = todayRecords.some(r => r.memberId === m.id && r.status === 'present');
+              return (
+                <div key={m.id} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl border border-slate-700/50">
+                  <span className="text-2xl">{m.avatar}</span>
+                  <div className="flex-1">
+                    <p className="text-white text-sm font-medium">{m.name}</p>
+                    <p className="text-gray-500 text-xs">{m.memberNumber} — {sub ? `${sub.totalSessions - sub.sessionsUsed} حصة متبقية` : 'لا اشتراك'}</p>
+                  </div>
+                  {alreadyPresent ? (
+                    <span className="text-emerald-400 text-xs bg-emerald-500/20 px-2 py-1 rounded-lg">✓ حضر</span>
+                  ) : (
+                    <button
+                      onClick={() => simulateScan(m.id)}
+                      disabled={!sub || sub.status !== 'active'}
+                      className="bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-gray-500 text-white text-xs px-3 py-1.5 rounded-lg transition-all"
+                    >
+                      تسجيل
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {tab === 'log' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div className="p-5 border-b border-slate-800 flex items-center gap-3">
+            <h3 className="text-white font-bold">سجل حضور اليوم</h3>
+            <div className="relative mr-auto">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="بحث..." className="bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 pr-9 text-white text-sm w-48 focus:outline-none" />
+            </div>
+          </div>
+          <div className="divide-y divide-slate-800">
+            {filteredRecords.map(rec => (
+              <div key={rec.id} className="px-5 py-3 flex items-center gap-4">
+                <span className="text-2xl">{getMemberAvatar(rec.memberId)}</span>
+                <div className="flex-1">
+                  <p className="text-white text-sm font-medium">{getMemberName(rec.memberId)}</p>
+                  <p className="text-gray-500 text-xs">{getMemberNumber(rec.memberId)} — {rec.time}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs px-2 py-1 rounded-lg ${
+                    rec.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' :
+                    rec.status === 'late' ? 'bg-amber-500/20 text-amber-400' :
+                    'bg-red-500/20 text-red-400'
+                  }`}>
+                    {rec.status === 'present' ? 'حضر' : rec.status === 'late' ? 'متأخر' : 'غاب'}
+                  </span>
+                  <span className={`text-xs px-2 py-1 rounded-lg ${rec.checkedBy === 'qr' ? 'bg-blue-500/20 text-blue-400' : 'bg-gray-600/20 text-gray-400'}`}>
+                    {rec.checkedBy === 'qr' ? 'QR' : 'يدوي'}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {filteredRecords.length === 0 && (
+              <div className="text-center py-10 text-gray-500">لا يوجد سجل لهذا اليوم</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

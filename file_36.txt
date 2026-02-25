@@ -1,0 +1,520 @@
+
+===== CoachesPage.tsx =====
+import React, { useState } from 'react';
+import { Plus, Star, Activity, Search, Phone, Mail, Edit2 } from 'lucide-react';
+import { coaches, coachRatings, attendanceRecords, branches, members } from '../../data/mockData';
+import { toast } from 'sonner';
+
+export default function CoachesPage() {
+  const [search, setSearch] = useState('');
+  const [branchFilter, setBranchFilter] = useState('الكل');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedCoach, setSelectedCoach] = useState<typeof coaches[0] | null>(null);
+  const [newCoach, setNewCoach] = useState({ name: '', email: '', phone: '', specialization: '', branchId: 'b1' });
+
+  const filtered = coaches.filter(c => {
+    const matchSearch = c.name.includes(search) || c.specialization.includes(search);
+    const matchBranch = branchFilter === 'الكل' || c.branchId === branchFilter;
+    return matchSearch && matchBranch;
+  });
+
+  const getCoachStats = (coachId: string) => {
+    const ratings = coachRatings.filter(r => r.coachId === coachId);
+    const avgRating = ratings.length ? ratings.reduce((s, r) => s + r.rating, 0) / ratings.length : 0;
+    const sessions = attendanceRecords.filter(a => a.coachId === coachId).length;
+    const coachMembers = [...new Set(attendanceRecords.filter(a => a.coachId === coachId).map(a => a.memberId))].length;
+    return { avgRating: parseFloat(avgRating.toFixed(1)), sessions, members: coachMembers, reviewCount: ratings.length };
+  };
+
+  const getBranch = (id: string) => branches.find(b => b.id === id);
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">إدارة المدربين</h1>
+          <p className="text-gray-400 mt-1">{coaches.filter(c => c.active).length} مدرب نشط</p>
+        </div>
+        <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+          <Plus className="w-4 h-4" /> إضافة مدرب
+        </button>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input type="text" placeholder="بحث..." value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 pr-10 text-white placeholder-gray-500 text-sm focus:outline-none" />
+        </div>
+        <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+          <option value="الكل">كل الفروع</option>
+          {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </div>
+
+      {/* Coaches Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-4">
+        {filtered.map(coach => {
+          const stats = getCoachStats(coach.id);
+          const branch = getBranch(coach.branchId);
+          const recentRatings = coachRatings.filter(r => r.coachId === coach.id).slice(0, 3);
+          return (
+            <div key={coach.id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className="p-5">
+                <div className="flex items-start gap-4">
+                  <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl flex-shrink-0">
+                    {coach.avatar}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-white font-bold">{coach.name}</h3>
+                        <p className="text-cyan-400 text-sm">{coach.specialization}</p>
+                        <p className="text-gray-500 text-xs mt-1">{branch?.name}</p>
+                      </div>
+                      <div className="flex gap-1">
+                        <button onClick={() => setSelectedCoach(coach)} className="w-7 h-7 bg-slate-800 hover:bg-blue-500/20 text-gray-400 hover:text-blue-400 rounded-lg flex items-center justify-center">
+                          <Activity className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => toast.info('تعديل بيانات المدرب')} className="w-7 h-7 bg-slate-800 hover:bg-amber-500/20 text-gray-400 hover:text-amber-400 rounded-lg flex items-center justify-center">
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rating */}
+                    <div className="flex items-center gap-1 mt-2">
+                      {[1,2,3,4,5].map(s => (
+                        <Star key={s} className={`w-4 h-4 ${s <= Math.round(stats.avgRating) ? 'fill-amber-400 text-amber-400' : 'text-gray-600'}`} />
+                      ))}
+                      <span className="text-amber-400 text-sm mr-1">{stats.avgRating}</span>
+                      <span className="text-gray-500 text-xs">({stats.reviewCount} تقييم)</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stats */}
+                <div className="grid grid-cols-3 gap-3 mt-4">
+                  <div className="bg-slate-800 rounded-xl p-2.5 text-center">
+                    <div className="text-cyan-400 font-bold text-lg">{stats.sessions}</div>
+                    <div className="text-gray-500 text-xs">حصة</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-xl p-2.5 text-center">
+                    <div className="text-violet-400 font-bold text-lg">{stats.members}</div>
+                    <div className="text-gray-500 text-xs">متدرب</div>
+                  </div>
+                  <div className="bg-slate-800 rounded-xl p-2.5 text-center">
+                    <div className="text-emerald-400 font-bold text-lg">{coach.sessionsCount}</div>
+                    <div className="text-gray-500 text-xs">إجمالي</div>
+                  </div>
+                </div>
+
+                {/* Contact */}
+                <div className="mt-3 flex gap-3 text-sm text-gray-400">
+                  <div className="flex items-center gap-1">
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>{coach.phone}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Mail className="w-3.5 h-3.5" />
+                    <span className="truncate">{coach.email}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent Reviews */}
+              {recentRatings.length > 0 && (
+                <div className="border-t border-slate-800 p-4">
+                  <div className="text-gray-400 text-xs mb-2">أحدث التقييمات</div>
+                  {recentRatings.map(r => (
+                    <div key={r.id} className="flex gap-2 mb-2 last:mb-0">
+                      <div className="flex-shrink-0">
+                        {[...Array(r.rating)].map((_, i) => <span key={i} className="text-amber-400 text-xs">★</span>)}
+                      </div>
+                      <span className="text-gray-300 text-xs">{r.comment}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Coach Detail Modal */}
+      {selectedCoach && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setSelectedCoach(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-white text-xl font-bold">ملف المدرب</h2>
+              <button onClick={() => setSelectedCoach(null)} className="text-gray-400 hover:text-white text-2xl">×</button>
+            </div>
+            {(() => {
+              const stats = getCoachStats(selectedCoach.id);
+              const allRatings = coachRatings.filter(r => r.coachId === selectedCoach.id);
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl">{selectedCoach.avatar}</div>
+                    <div>
+                      <div className="text-white text-xl font-bold">{selectedCoach.name}</div>
+                      <div className="text-cyan-400">{selectedCoach.specialization}</div>
+                      <div className="text-gray-400 text-sm">منذ {selectedCoach.joinDate}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {[
+                      ['متوسط التقييم', `${stats.avgRating} / 5`],
+                      ['عدد التقييمات', stats.reviewCount],
+                      ['الحصص المسجلة', stats.sessions],
+                      ['إجمالي الحصص', selectedCoach.sessionsCount],
+                    ].map(([label, value], i) => (
+                      <div key={i} className="bg-slate-800 rounded-xl p-3">
+                        <div className="text-gray-400 text-xs">{label}</div>
+                        <div className="text-white font-bold mt-1">{value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <div className="text-gray-400 text-sm mb-2">جميع التقييمات ({allRatings.length})</div>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {allRatings.map(r => {
+                        const member = members.find(m => m.id === r.memberId);
+                        return (
+                          <div key={r.id} className="bg-slate-800 rounded-xl p-3">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-white text-sm">{member?.name || '—'}</span>
+                              <div>{[...Array(r.rating)].map((_, i) => <span key={i} className="text-amber-400">★</span>)}</div>
+                            </div>
+                            <p className="text-gray-400 text-xs">{r.comment}</p>
+                            <p className="text-gray-600 text-xs mt-1">{r.date}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Add Coach Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setShowAddModal(false)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <h2 className="text-white text-xl font-bold mb-6">إضافة مدرب جديد</h2>
+            <div className="space-y-3">
+              {[
+                { label: 'الاسم الكامل', key: 'name' },
+                { label: 'البريد الإلكتروني', key: 'email', type: 'email' },
+                { label: 'رقم الهاتف', key: 'phone', type: 'tel' },
+                { label: 'التخصص', key: 'specialization' },
+              ].map(field => (
+                <div key={field.key}>
+                  <label className="block text-gray-400 text-xs mb-1">{field.label}</label>
+                  <input type={field.type || 'text'} value={(newCoach as any)[field.key]} onChange={e => setNewCoach({...newCoach, [field.key]: e.target.value})}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-cyan-400" />
+                </div>
+              ))}
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الفرع</label>
+                <select value={newCoach.branchId} onChange={e => setNewCoach({...newCoach, branchId: e.target.value})} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-3 mt-6">
+              <button onClick={() => { toast.success('تم إضافة المدرب بنجاح'); setShowAddModal(false); }} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-medium transition-all">إضافة</button>
+              <button onClick={() => setShowAddModal(false)} className="flex-1 bg-slate-800 text-gray-300 py-2.5 rounded-xl transition-all">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== Financial.tsx =====
+import React, { useState } from 'react';
+import { Plus, Download, TrendingUp, TrendingDown, DollarSign, Filter, FileText } from 'lucide-react';
+import { financialRecords, branches, members } from '../../data/mockData';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+
+const categories = {
+  income: ['اشتراكات', 'متجر', 'أخرى'],
+  expense: ['رواتب', 'إيجار', 'مستلزمات', 'صيانة', 'أخرى'],
+};
+
+function AddRecordModal({ onClose, onAdd }: any) {
+  const [form, setForm] = useState({ type: 'income', category: 'اشتراكات', amount: '', date: '2025-02-22', description: '', branchId: 'b1', paymentMethod: 'cash' });
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const cats = form.type === 'income' ? categories.income : categories.expense;
+
+  return (
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+        <h3 className="text-white font-bold text-lg mb-5">إضافة سجل مالي</h3>
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            {['income', 'expense'].map(t => (
+              <button key={t} onClick={() => set('type', t)} className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${form.type === t ? (t === 'income' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white') : 'bg-slate-800 text-gray-400'}`}>
+                {t === 'income' ? 'إيراد' : 'مصروف'}
+              </button>
+            ))}
+          </div>
+          {[
+            ['category', 'الفئة'], ['description', 'الوصف'], ['amount', 'المبلغ (ج.م)'], ['date', 'التاريخ'], ['branchId', 'الفرع'], ['paymentMethod', 'طريقة الدفع']
+          ].map(([k, label]) => (
+            <div key={k}>
+              <label className="text-gray-400 text-xs mb-1 block">{label}</label>
+              {k === 'category' ? (
+                <select value={(form as any)[k]} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                  {cats.map(c => <option key={c}>{c}</option>)}
+                </select>
+              ) : k === 'branchId' ? (
+                <select value={form.branchId} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              ) : k === 'paymentMethod' ? (
+                <select value={form.paymentMethod} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none">
+                  {[['cash', 'نقدي'], ['card', 'بطاقة'], ['transfer', 'تحويل']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              ) : (
+                <input type={k === 'amount' ? 'number' : k === 'date' ? 'date' : 'text'} value={(form as any)[k]} onChange={e => set(k, e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none" />
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-3 mt-5">
+          <button onClick={() => { if (form.amount && form.description) { onAdd({ ...form, id: 'f' + Date.now(), amount: Number(form.amount) }); onClose(); } }} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-2.5 rounded-xl font-bold">حفظ</button>
+          <button onClick={onClose} className="flex-1 bg-slate-800 text-gray-300 py-2.5 rounded-xl">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function FinancialPage() {
+  const [records, setRecords] = useState(financialRecords);
+  const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
+  const [filterBranch, setFilterBranch] = useState('');
+  const [filterCat, setFilterCat] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [tab, setTab] = useState<'records' | 'summary'>('records');
+
+  const income = records.filter(r => r.type === 'income');
+  const expense = records.filter(r => r.type === 'expense');
+  const totalIncome = income.reduce((a, b) => a + b.amount, 0);
+  const totalExpense = expense.reduce((a, b) => a + b.amount, 0);
+  const netProfit = totalIncome - totalExpense;
+
+  const filtered = records.filter(r => {
+    const matchType = filterType === 'all' || r.type === filterType;
+    const matchBranch = !filterBranch || r.branchId === filterBranch;
+    const matchCat = !filterCat || r.category === filterCat;
+    return matchType && matchBranch && matchCat;
+  });
+
+  // Branch summary
+  const branchSummary = branches.map(b => ({
+    name: b.name.replace('فرع ', ''),
+    income: records.filter(r => r.type === 'income' && r.branchId === b.id).reduce((a, r) => a + r.amount, 0),
+    expense: records.filter(r => r.type === 'expense' && r.branchId === b.id).reduce((a, r) => a + r.amount, 0),
+  }));
+
+  // Category breakdown
+  const catBreakdown = [...new Set(records.map(r => r.category))].map(cat => ({
+    name: cat,
+    income: records.filter(r => r.category === cat && r.type === 'income').reduce((a, r) => a + r.amount, 0),
+    expense: records.filter(r => r.category === cat && r.type === 'expense').reduce((a, r) => a + r.amount, 0),
+  }));
+
+  const pmLabel = (pm: string) => pm === 'cash' ? 'نقدي' : pm === 'card' ? 'بطاقة' : 'تحويل';
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">الإدارة المالية</h1>
+          <p className="text-gray-400 text-sm">فبراير 2025</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-gray-300 px-3 py-2 rounded-xl text-sm">
+            <Download className="w-4 h-4" /> تصدير Excel
+          </button>
+          <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold">
+            <Plus className="w-4 h-4" /> إضافة سجل
+          </button>
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center">
+              <TrendingUp className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">إجمالي الإيرادات</p>
+              <p className="text-emerald-400 text-2xl font-bold">{totalIncome.toLocaleString()} ج.م</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-slate-900 border border-red-500/30 rounded-2xl p-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-red-500/20 rounded-xl flex items-center justify-center">
+              <TrendingDown className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">إجمالي المصروفات</p>
+              <p className="text-red-400 text-2xl font-bold">{totalExpense.toLocaleString()} ج.م</p>
+            </div>
+          </div>
+        </div>
+        <div className={`bg-slate-900 border rounded-2xl p-5 ${netProfit >= 0 ? 'border-cyan-500/30' : 'border-red-500/30'}`}>
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${netProfit >= 0 ? 'bg-cyan-500/20' : 'bg-red-500/20'}`}>
+              <DollarSign className={`w-5 h-5 ${netProfit >= 0 ? 'text-cyan-400' : 'text-red-400'}`} />
+            </div>
+            <div>
+              <p className="text-gray-400 text-sm">صافي الربح</p>
+              <p className={`text-2xl font-bold ${netProfit >= 0 ? 'text-cyan-400' : 'text-red-400'}`}>{netProfit.toLocaleString()} ج.م</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit">
+        {[['records', 'السجلات'], ['summary', 'الملخص والتقارير']].map(([t, l]) => (
+          <button key={t} onClick={() => setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'records' && (
+        <>
+          {/* Filters */}
+          <div className="flex flex-wrap gap-3">
+            <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+              {[['all', 'الكل'], ['income', 'إيرادات'], ['expense', 'مصروفات']].map(([t, l]) => (
+                <button key={t} onClick={() => setFilterType(t as any)} className={`px-3 py-1.5 rounded-lg text-sm transition-all ${filterType === t ? 'bg-slate-700 text-white' : 'text-gray-400'}`}>{l}</button>
+              ))}
+            </div>
+            <select value={filterBranch} onChange={e => setFilterBranch(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-gray-300 text-sm focus:outline-none">
+              <option value="">كل الفروع</option>
+              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+
+          {/* Records table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    {['النوع', 'الفئة', 'الوصف', 'المبلغ', 'التاريخ', 'الدفع', 'الفرع'].map(h => (
+                      <th key={h} className="text-right text-gray-400 text-xs font-medium px-4 py-3">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(rec => {
+                    const branch = branches.find(b => b.id === rec.branchId);
+                    return (
+                      <tr key={rec.id} className="border-b border-slate-800/50 hover:bg-slate-800/30">
+                        <td className="px-4 py-3">
+                          <span className={`text-xs px-2 py-1 rounded-lg ${rec.type === 'income' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                            {rec.type === 'income' ? 'إيراد' : 'مصروف'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-gray-300 text-sm">{rec.category}</td>
+                        <td className="px-4 py-3 text-white text-sm">{rec.description}</td>
+                        <td className="px-4 py-3">
+                          <span className={`font-bold ${rec.type === 'income' ? 'text-emerald-400' : 'text-red-400'}`}>
+                            {rec.type === 'income' ? '+' : '-'}{rec.amount.toLocaleString()} ج.م
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-gray-400 text-sm">{rec.date}</td>
+                        <td className="px-4 py-3 text-gray-400 text-sm">{pmLabel(rec.paymentMethod)}</td>
+                        <td className="px-4 py-3 text-gray-400 text-sm">{branch?.name}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab === 'summary' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Branch comparison */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">مقارنة الفروع</h3>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={branchSummary}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 11 }} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 11 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} />
+                <Legend wrapperStyle={{ color: '#94a3b8', fontSize: '12px' }} />
+                <Bar dataKey="income" fill="#10b981" name="إيرادات" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expense" fill="#ef4444" name="مصروفات" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Category breakdown */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">تفصيل الفئات</h3>
+            <div className="space-y-3">
+              {catBreakdown.filter(c => c.income > 0 || c.expense > 0).map(cat => (
+                <div key={cat.name} className="flex items-center gap-3">
+                  <span className="text-gray-400 text-sm w-20 flex-shrink-0">{cat.name}</span>
+                  <div className="flex-1">
+                    {cat.income > 0 && (
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="flex-1 h-1.5 bg-slate-800 rounded-full">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${(cat.income / totalIncome) * 100}%` }} />
+                        </div>
+                        <span className="text-emerald-400 text-xs">{cat.income.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {cat.expense > 0 && (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 bg-slate-800 rounded-full">
+                          <div className="h-full bg-red-500 rounded-full" style={{ width: `${(cat.expense / totalExpense) * 100}%` }} />
+                        </div>
+                        <span className="text-red-400 text-xs">{cat.expense.toLocaleString()}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Export options */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 lg:col-span-2">
+            <h3 className="text-white font-bold mb-4">تصدير التقارير</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {['تقرير الإيرادات PDF', 'تقرير المصروفات PDF', 'ملخص مالي Excel', 'تقرير المتأخرات Excel'].map(rep => (
+                <button key={rep} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-gray-300 p-3 rounded-xl text-sm transition-all">
+                  <FileText className="w-4 h-4 text-cyan-400" />
+                  {rep}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdd && <AddRecordModal onClose={() => setShowAdd(false)} onAdd={(r: any) => setRecords(prev => [r, ...prev])} />}
+    </div>
+  );
+}

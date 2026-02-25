@@ -1,0 +1,292 @@
+
+===== AttendancePage.tsx =====
+import React, { useState, useRef, useEffect } from 'react';
+import { QrCode, Search, CheckCircle, XCircle, Clock, Camera, CameraOff, Zap } from 'lucide-react';
+import { attendanceRecords, members, coaches } from '../../data/mockData';
+import { toast } from 'sonner';
+
+const statusColors: Record<string, string> = {
+  present: 'text-emerald-400 bg-emerald-500/10',
+  absent: 'text-red-400 bg-red-500/10',
+  late: 'text-amber-400 bg-amber-500/10',
+};
+const statusLabels: Record<string, string> = { present: 'حضر', absent: 'غياب', late: 'تأخر' };
+
+export default function AttendancePage() {
+  const [searchMember, setSearchMember] = useState('');
+  const [scanInput, setScanInput] = useState('');
+  const [scanResult, setScanResult] = useState<{ success: boolean; member?: typeof members[0]; message: string } | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [todayLogs, setTodayLogs] = useState(attendanceRecords);
+  const [manualDate] = useState('2025-02-22');
+
+  const todayAttendance = todayLogs.filter(a => a.date === manualDate);
+  const todayMembers = members.filter(m => todayAttendance.some(a => a.memberId === m.id));
+
+  const handleScan = (code: string) => {
+    const member = members.find(m => m.memberNumber === code);
+    if (member) {
+      const alreadyChecked = todayAttendance.some(a => a.memberId === member.id);
+      if (alreadyChecked) {
+        setScanResult({ success: false, message: `${member.name} سبق تسجيل حضوره اليوم`, member });
+        toast.warning('تم تسجيل الحضور مسبقاً');
+      } else {
+        const newRecord = {
+          id: `a_${Date.now()}`, memberId: member.id, date: manualDate,
+          time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          sessionType: 'تدريب جماعي', coachId: 'c1', status: 'present' as const, checkedBy: 'qr' as const
+        };
+        setTodayLogs(prev => [...prev, newRecord]);
+        setScanResult({ success: true, message: `تم تسجيل حضور ${member.name} بنجاح!`, member });
+        toast.success(`✓ ${member.name}`);
+      }
+    } else {
+      setScanResult({ success: false, message: 'رقم العضوية غير موجود في النظام', member: undefined });
+      toast.error('عضوية غير موجودة');
+    }
+    setScanInput('');
+    setTimeout(() => setScanResult(null), 3000);
+  };
+
+  const handleManualScan = () => {
+    if (!scanInput) return;
+    handleScan(scanInput);
+  };
+
+  const simulateScan = () => {
+    const randomMember = members[Math.floor(Math.random() * members.length)];
+    handleScan(randomMember.memberNumber);
+  };
+
+  const getCoach = (id: string) => coaches.find(c => c.id === id);
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">الحضور وماسح QR</h1>
+          <p className="text-gray-400 mt-1">{manualDate} — {todayAttendance.filter(a => a.status === 'present').length} حضر اليوم</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* QR Scanner Panel */}
+        <div className="space-y-4">
+          {/* Camera Simulator */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4 flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-cyan-400" /> ماسح QR
+            </h3>
+            <div className={`relative h-56 rounded-xl overflow-hidden border-2 transition-all ${cameraActive ? 'border-cyan-500' : 'border-slate-700'} bg-slate-950 flex items-center justify-center`}>
+              {cameraActive ? (
+                <div className="text-center">
+                  {/* QR scanning animation */}
+                  <div className="relative w-40 h-40 mx-auto">
+                    <div className="absolute inset-0 border-2 border-cyan-400 rounded-xl" />
+                    <div className="absolute top-0 left-0 w-6 h-6 border-t-4 border-r-4 border-cyan-400 rounded-tr-xl" />
+                    <div className="absolute top-0 right-0 w-6 h-6 border-t-4 border-l-4 border-cyan-400 rounded-tl-xl" />
+                    <div className="absolute bottom-0 left-0 w-6 h-6 border-b-4 border-r-4 border-cyan-400 rounded-br-xl" />
+                    <div className="absolute bottom-0 right-0 w-6 h-6 border-b-4 border-l-4 border-cyan-400 rounded-bl-xl" />
+                    <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-cyan-400/60 animate-[scan_2s_linear_infinite]" style={{ animation: 'scan 2s linear infinite' }} />
+                    <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm">في انتظار الكود</div>
+                  </div>
+                  <p className="text-cyan-400 text-sm mt-3 animate-pulse">جارٍ المسح...</p>
+                </div>
+              ) : (
+                <div className="text-center">
+                  <Camera className="w-12 h-12 text-gray-600 mx-auto mb-2" />
+                  <p className="text-gray-500 text-sm">الكاميرا غير مفعلة</p>
+                </div>
+              )}
+              {scanResult && (
+                <div className={`absolute inset-0 flex items-center justify-center backdrop-blur-sm ${scanResult.success ? 'bg-emerald-500/20' : 'bg-red-500/20'}`}>
+                  <div className="text-center">
+                    {scanResult.success
+                      ? <CheckCircle className="w-16 h-16 text-emerald-400 mx-auto mb-2" />
+                      : <XCircle className="w-16 h-16 text-red-400 mx-auto mb-2" />
+                    }
+                    <div className="text-white font-bold">{scanResult.member?.name}</div>
+                    <div className={`text-sm ${scanResult.success ? 'text-emerald-400' : 'text-red-400'}`}>{scanResult.message}</div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={() => setCameraActive(!cameraActive)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm transition-all ${cameraActive ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-cyan-600 text-white hover:bg-cyan-500'}`}
+              >
+                {cameraActive ? <><CameraOff className="w-4 h-4" /> إيقاف</> : <><Camera className="w-4 h-4" /> تفعيل الكاميرا</>}
+              </button>
+              {cameraActive && (
+                <button onClick={simulateScan} className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-sm transition-all">
+                  <Zap className="w-4 h-4" /> محاكاة مسح
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Manual Entry */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">إدخال يدوي</h3>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="أدخل رقم العضوية (مثال: AMS-001)"
+                value={scanInput}
+                onChange={e => setScanInput(e.target.value.toUpperCase())}
+                onKeyDown={e => e.key === 'Enter' && handleManualScan()}
+                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white placeholder-gray-500 text-sm focus:outline-none focus:border-cyan-400"
+              />
+              <button onClick={handleManualScan} className="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2.5 rounded-xl text-sm transition-all">
+                <CheckCircle className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-gray-500 text-xs mt-2">أو ابحث عن المتدرب وسجل حضوره يدوياً</p>
+            <div className="mt-3">
+              <div className="relative">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input type="text" placeholder="بحث بالاسم..." value={searchMember} onChange={e => setSearchMember(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 pr-10 text-white placeholder-gray-500 text-sm focus:outline-none" />
+              </div>
+              {searchMember && (
+                <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                  {members.filter(m => m.name.includes(searchMember)).map(m => (
+                    <button key={m.id} onClick={() => { handleScan(m.memberNumber); setSearchMember(''); }}
+                      className="w-full flex items-center gap-3 p-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-right transition-all">
+                      <span className="text-xl">{m.avatar}</span>
+                      <div>
+                        <div className="text-white text-sm">{m.name}</div>
+                        <div className="text-gray-500 text-xs">{m.memberNumber}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Today's Attendance List */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-white font-bold">حضور اليوم</h3>
+            <span className="text-cyan-400 text-sm">{todayAttendance.length} مسجل</span>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            {[
+              { label: 'حضر', count: todayAttendance.filter(a => a.status === 'present').length, color: 'text-emerald-400' },
+              { label: 'غياب', count: todayAttendance.filter(a => a.status === 'absent').length, color: 'text-red-400' },
+              { label: 'تأخر', count: todayAttendance.filter(a => a.status === 'late').length, color: 'text-amber-400' },
+            ].map((s, i) => (
+              <div key={i} className="bg-slate-800 rounded-xl p-3 text-center">
+                <div className={`text-xl font-bold ${s.color}`}>{s.count}</div>
+                <div className="text-gray-400 text-xs">{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2 max-h-[400px] overflow-y-auto">
+            {todayAttendance.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">لا توجد سجلات حضور اليوم</div>
+            ) : (
+              todayAttendance.map(record => {
+                const member = members.find(m => m.id === record.memberId);
+                const coach = getCoach(record.coachId);
+                return (
+                  <div key={record.id} className="flex items-center gap-3 p-3 bg-slate-800 rounded-xl">
+                    <div className="text-2xl">{member?.avatar || '👤'}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-white text-sm font-medium">{member?.name}</div>
+                      <div className="text-gray-500 text-xs">{record.time} · {record.sessionType}</div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[record.status]}`}>{statusLabels[record.status]}</span>
+                      <span className="text-gray-600 text-xs">{record.checkedBy === 'qr' ? '📱 QR' : '✋ يدوي'}</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== AuditLog.tsx =====
+import React, { useState } from 'react';
+import { ScrollText, Search, Filter } from 'lucide-react';
+import { auditLogs } from '../../data/mockData';
+
+const actionColors: Record<string, string> = {
+  'إضافة': 'bg-emerald-500/20 text-emerald-400',
+  'تعديل': 'bg-amber-500/20 text-amber-400',
+  'حذف': 'bg-red-500/20 text-red-400',
+  'تسجيل حضور': 'bg-blue-500/20 text-blue-400',
+};
+
+export default function AuditLogPage() {
+  const [logs] = useState(auditLogs);
+  const [search, setSearch] = useState('');
+  const [filterAction, setFilterAction] = useState('');
+
+  const filtered = logs.filter(l => {
+    const matchSearch = !search || l.userName.includes(search) || l.entity.includes(search) || l.changes.includes(search);
+    const matchAction = !filterAction || l.action === filterAction;
+    return matchSearch && matchAction;
+  });
+
+  const actions = [...new Set(logs.map(l => l.action))];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-xl font-bold">سجل التدقيق</h1>
+        <p className="text-gray-400 text-sm">جميع العمليات المسجلة في النظام</p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-48">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="بحث في السجل..." className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 pr-10 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-cyan-500" />
+        </div>
+        <select value={filterAction} onChange={e => setFilterAction(e.target.value)} className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-gray-300 text-sm focus:outline-none">
+          <option value="">كل العمليات</option>
+          {actions.map(a => <option key={a}>{a}</option>)}
+        </select>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="divide-y divide-slate-800">
+          {filtered.map(log => (
+            <div key={log.id} className="px-5 py-4 flex items-start gap-4 hover:bg-slate-800/30 transition-colors">
+              <div className="w-9 h-9 bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0">
+                <ScrollText className="w-4 h-4 text-cyan-400" />
+              </div>
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="text-white font-medium text-sm">{log.userName}</span>
+                  <span className={`text-xs px-2 py-0.5 rounded-lg ${actionColors[log.action] || 'bg-gray-500/20 text-gray-400'}`}>{log.action}</span>
+                  <span className="text-gray-400 text-xs">{log.entity}</span>
+                </div>
+                <p className="text-gray-300 text-sm">{log.changes}</p>
+                <div className="flex flex-wrap gap-3 mt-1">
+                  <span className="text-gray-500 text-xs">🕒 {log.timestamp}</span>
+                  <span className="text-gray-500 text-xs">🌐 {log.ip}</span>
+                  <span className="text-gray-500 text-xs">#ID: {log.entityId}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <div className="text-center py-12 text-gray-500">لا توجد نتائج</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

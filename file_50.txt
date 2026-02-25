@@ -1,0 +1,229 @@
+
+===== CoachAttendance.tsx =====
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { members, subscriptions, attendanceRecords as initialRecords } from '../../data/mockData';
+import { CheckCircle, XCircle, Clock } from 'lucide-react';
+
+export default function CoachAttendance() {
+  const { user } = useAuth();
+  const [records, setRecords] = useState(initialRecords.filter(a => a.coachId === user?.id));
+
+  const myMembers = members.filter(m => {
+    const sub = subscriptions.find(s => s.id === m.subscriptionId);
+    return sub?.coachId === user?.id && sub?.status === 'active';
+  });
+
+  const todayRecords = records.filter(a => a.date === '2025-02-22');
+
+  const markAttendance = (memberId: string, status: 'present' | 'absent' | 'late') => {
+    const existing = todayRecords.find(r => r.memberId === memberId);
+    if (existing) {
+      setRecords(prev => prev.map(r => r.memberId === memberId && r.date === '2025-02-22' ? { ...r, status } : r));
+    } else {
+      setRecords(prev => [...prev, {
+        id: 'a' + Date.now(), memberId, date: '2025-02-22',
+        time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+        sessionType: 'تدريب جماعي', coachId: user?.id || 'c1', status, checkedBy: 'manual',
+      }]);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-xl font-bold">الحضور</h1>
+        <p className="text-gray-400 text-sm">الأحد، 22 فبراير 2025</p>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'حضر', count: todayRecords.filter(r => r.status === 'present').length, color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
+          { label: 'غاب', count: todayRecords.filter(r => r.status === 'absent').length, color: 'text-red-400 bg-red-500/10 border-red-500/20' },
+          { label: 'متأخر', count: todayRecords.filter(r => r.status === 'late').length, color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
+        ].map((s, i) => (
+          <div key={i} className={`bg-slate-900 border rounded-xl p-4 text-center ${s.color}`}>
+            <p className={`text-2xl font-bold`}>{s.count}</p>
+            <p className="text-gray-400 text-sm">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Members */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="p-4 border-b border-slate-800">
+          <h3 className="text-white font-bold">قائمة المتدربين</h3>
+        </div>
+        <div className="divide-y divide-slate-800">
+          {myMembers.map(m => {
+            const todayRecord = todayRecords.find(r => r.memberId === m.id);
+            const sub = subscriptions.find(s => s.id === m.subscriptionId);
+            return (
+              <div key={m.id} className="px-4 py-3 flex items-center gap-4">
+                <span className="text-2xl">{m.avatar}</span>
+                <div className="flex-1">
+                  <p className="text-white text-sm font-medium">{m.name}</p>
+                  <p className="text-gray-500 text-xs">{m.level} — {sub ? `${sub.totalSessions - sub.sessionsUsed} حصة متبقية` : '-'}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => markAttendance(m.id, 'present')}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${todayRecord?.status === 'present' ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-gray-400 hover:bg-emerald-500/20 hover:text-emerald-400'}`}
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => markAttendance(m.id, 'late')}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${todayRecord?.status === 'late' ? 'bg-amber-500 text-white' : 'bg-slate-800 text-gray-400 hover:bg-amber-500/20 hover:text-amber-400'}`}
+                  >
+                    <Clock className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => markAttendance(m.id, 'absent')}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${todayRecord?.status === 'absent' ? 'bg-red-500 text-white' : 'bg-slate-800 text-gray-400 hover:bg-red-500/20 hover:text-red-400'}`}
+                  >
+                    <XCircle className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {myMembers.length === 0 && <div className="text-center py-10 text-gray-500">لا يوجد متدربون</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== CoachDashboard.tsx =====
+import React from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { coaches, members, subscriptions, attendanceRecords, trainingPlans, coachRatings } from '../../data/mockData';
+import { Star, Users, Calendar, CheckCircle } from 'lucide-react';
+
+export default function CoachDashboard() {
+  const { user } = useAuth();
+  const coach = coaches.find(c => c.id === user?.id);
+
+  const myMembers = members.filter(m => {
+    const sub = subscriptions.find(s => s.id === m.subscriptionId);
+    return sub?.coachId === user?.id && sub?.status === 'active';
+  });
+
+  const todayAttendance = attendanceRecords.filter(a => a.date === '2025-02-22' && a.coachId === user?.id);
+  const myPlan = trainingPlans.find(p => p.coachId === user?.id);
+  const myRatings = coachRatings.filter(r => r.coachId === user?.id);
+  const avgRating = myRatings.length > 0 ? (myRatings.reduce((a, r) => a + r.rating, 0) / myRatings.length).toFixed(1) : '0';
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="bg-gradient-to-l from-cyan-600 to-blue-700 rounded-2xl p-6">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center text-3xl">
+            {coach?.avatar || '🏊'}
+          </div>
+          <div>
+            <h2 className="text-white text-xl font-bold">مرحباً، {coach?.name || user?.name}</h2>
+            <p className="text-blue-200 text-sm">{coach?.specialization}</p>
+            <p className="text-blue-200 text-sm">{coach?.email}</p>
+          </div>
+          <div className="mr-auto text-center hidden sm:block">
+            <p className="text-yellow-300 text-3xl font-bold">⭐ {avgRating}</p>
+            <p className="text-blue-200 text-sm">متوسط التقييم</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'متدربيّ', value: myMembers.length, icon: Users, color: 'bg-blue-600' },
+          { label: 'حضور اليوم', value: todayAttendance.filter(a => a.status === 'present').length, icon: CheckCircle, color: 'bg-emerald-600' },
+          { label: 'إجمالي الحصص', value: coach?.sessionsCount || 0, icon: Calendar, color: 'bg-purple-600' },
+          { label: 'التقييم', value: `${avgRating}/5`, icon: Star, color: 'bg-amber-600' },
+        ].map((stat, i) => (
+          <div key={i} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center gap-3">
+            <div className={`w-10 h-10 ${stat.color} rounded-xl flex items-center justify-center`}>
+              <stat.icon className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-white font-bold text-xl">{stat.value}</p>
+              <p className="text-gray-400 text-xs">{stat.label}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Today's attendance + my members */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">حضور اليوم — {todayAttendance.length} سجل</h3>
+          {todayAttendance.length > 0 ? (
+            <div className="space-y-2">
+              {todayAttendance.map(att => {
+                const member = members.find(m => m.id === att.memberId);
+                return (
+                  <div key={att.id} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl">
+                    <span className="text-xl">{member?.avatar}</span>
+                    <div className="flex-1">
+                      <p className="text-white text-sm">{member?.name}</p>
+                      <p className="text-gray-500 text-xs">{att.time} — {att.sessionType}</p>
+                    </div>
+                    <span className={`text-xs px-2 py-1 rounded-lg ${att.status === 'present' ? 'bg-emerald-500/20 text-emerald-400' : att.status === 'late' ? 'bg-amber-500/20 text-amber-400' : 'bg-red-500/20 text-red-400'}`}>
+                      {att.status === 'present' ? 'حضر' : att.status === 'late' ? 'متأخر' : 'غاب'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-gray-500">لا يوجد حضور مسجل اليوم</div>
+          )}
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">متدربيّ ({myMembers.length})</h3>
+          <div className="space-y-2">
+            {myMembers.map(m => {
+              const sub = subscriptions.find(s => s.id === m.subscriptionId);
+              return (
+                <div key={m.id} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl">
+                  <span className="text-xl">{m.avatar}</span>
+                  <div className="flex-1">
+                    <p className="text-white text-sm">{m.name}</p>
+                    <p className="text-gray-500 text-xs">{m.level}</p>
+                  </div>
+                  {sub && (
+                    <div className="text-right">
+                      <p className="text-gray-300 text-xs">{sub.totalSessions - sub.sessionsUsed} حصة</p>
+                      <p className="text-gray-500 text-xs">متبقية</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {myMembers.length === 0 && <div className="text-center py-6 text-gray-500">لا يوجد متدربون مسجلون</div>}
+          </div>
+        </div>
+      </div>
+
+      {/* Training plan */}
+      {myPlan && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-3">خطة التدريب — {myPlan.month} {myPlan.year}</h3>
+          <p className="text-cyan-400 text-sm mb-3">مستوى: {myPlan.level}</p>
+          <div className="space-y-2">
+            {myPlan.goals.map((g, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-5 h-5 bg-cyan-500/20 rounded flex items-center justify-center text-xs text-cyan-400">{i+1}</div>
+                <span className="text-gray-200 text-sm">{g}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

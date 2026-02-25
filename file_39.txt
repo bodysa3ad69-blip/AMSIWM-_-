@@ -1,0 +1,320 @@
+
+===== Messages.tsx =====
+import React, { useState } from 'react';
+import { Send, MessageSquare, Users, Bell } from 'lucide-react';
+import { messages, members } from '../../data/mockData';
+
+export default function MessagesPage() {
+  const [msgList, setMsgList] = useState(messages);
+  const [tab, setTab] = useState<'inbox' | 'compose' | 'broadcast'>('inbox');
+  const [selected, setSelected] = useState<any>(null);
+  const [form, setForm] = useState({ toId: '', content: '' });
+  const [bcastContent, setBcastContent] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const handleSend = () => {
+    if (!form.content) return;
+    const toMember = members.find(m => m.id === form.toId);
+    const newMsg = {
+      id: 'msg' + Date.now(), fromId: 'admin', fromName: 'إدارة AM SWIM',
+      toId: form.toId, toName: toMember?.name || 'غير معروف',
+      content: form.content, date: '2025-02-22 ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      read: false, type: 'direct' as const,
+    };
+    setMsgList(prev => [newMsg, ...prev]);
+    setForm({ toId: '', content: '' });
+    setSent(true);
+    setTimeout(() => setSent(false), 2000);
+  };
+
+  const handleBroadcast = () => {
+    if (!bcastContent) return;
+    const newMsg = {
+      id: 'msg' + Date.now(), fromId: 'admin', fromName: 'إدارة AM SWIM',
+      toId: 'all', toName: 'جميع المتدربين',
+      content: bcastContent, date: '2025-02-22 ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      read: false, type: 'broadcast' as const,
+    };
+    setMsgList(prev => [newMsg, ...prev]);
+    setBcastContent('');
+    setSent(true);
+    setTimeout(() => setSent(false), 2000);
+  };
+
+  const unread = msgList.filter(m => !m.read && m.fromId !== 'admin').length;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-xl font-bold">نظام الرسائل</h1>
+          <p className="text-gray-400 text-sm">{unread > 0 ? `${unread} رسالة غير مقروءة` : 'لا توجد رسائل جديدة'}</p>
+        </div>
+      </div>
+
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit">
+        {[['inbox', 'البريد الوارد'], ['compose', 'رسالة فردية'], ['broadcast', 'رسالة جماعية']].map(([t, l]) => (
+          <button key={t} onClick={() => { setTab(t as any); setSent(false); }} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'inbox' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-slate-800">
+              <h3 className="text-white font-bold text-sm">الرسائل</h3>
+            </div>
+            <div className="divide-y divide-slate-800">
+              {msgList.map(msg => (
+                <div
+                  key={msg.id}
+                  onClick={() => { setSelected(msg); setMsgList(prev => prev.map(m => m.id === msg.id ? { ...m, read: true } : m)); }}
+                  className={`p-4 cursor-pointer transition-colors hover:bg-slate-800/50 ${selected?.id === msg.id ? 'bg-slate-800/70' : ''}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs flex-shrink-0 ${msg.type === 'broadcast' ? 'bg-purple-500/20 text-purple-400' : 'bg-cyan-500/20 text-cyan-400'}`}>
+                      {msg.type === 'broadcast' ? <Users className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-white text-sm font-medium truncate">{msg.fromId === 'admin' ? msg.toName : msg.fromName}</p>
+                        {!msg.read && msg.fromId !== 'admin' && <span className="w-2 h-2 bg-cyan-400 rounded-full flex-shrink-0" />}
+                      </div>
+                      <p className="text-gray-400 text-xs truncate mt-0.5">{msg.content}</p>
+                      <p className="text-gray-600 text-xs mt-0.5">{msg.date}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl">
+            {selected ? (
+              <div className="h-full flex flex-col">
+                <div className="p-5 border-b border-slate-800">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${selected.type === 'broadcast' ? 'bg-purple-500/20' : 'bg-cyan-500/20'}`}>
+                      {selected.type === 'broadcast' ? <Users className="w-5 h-5 text-purple-400" /> : <MessageSquare className="w-5 h-5 text-cyan-400" />}
+                    </div>
+                    <div>
+                      <p className="text-white font-bold">{selected.fromId === 'admin' ? `إلى: ${selected.toName}` : `من: ${selected.fromName}`}</p>
+                      <p className="text-gray-400 text-sm">{selected.date}</p>
+                    </div>
+                    <span className={`mr-auto text-xs px-2 py-1 rounded-lg ${selected.type === 'broadcast' ? 'bg-purple-500/20 text-purple-400' : 'bg-cyan-500/20 text-cyan-400'}`}>
+                      {selected.type === 'broadcast' ? 'جماعية' : 'فردية'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 p-5">
+                  <div className={`p-4 rounded-2xl text-sm leading-relaxed ${selected.fromId === 'admin' ? 'bg-cyan-500/10 border border-cyan-500/20 text-white mr-8' : 'bg-slate-800 text-gray-200 ml-8'}`}>
+                    {selected.content}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-full py-20">
+                <div className="text-center text-gray-500">
+                  <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                  <p>اختر رسالة لعرضها</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'compose' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-2xl">
+          <h3 className="text-white font-bold mb-5 flex items-center gap-2"><MessageSquare className="w-5 h-5 text-cyan-400" /> رسالة فردية</h3>
+          {sent && <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">✓ تم إرسال الرسالة بنجاح</div>}
+          <div className="space-y-4">
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">إرسال إلى</label>
+              <select value={form.toId} onChange={e => setForm(f => ({ ...f, toId: e.target.value }))} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 text-white text-sm focus:outline-none focus:border-cyan-500">
+                <option value="">اختر متدرب أو مدرب</option>
+                <optgroup label="المتدربون">
+                  {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </optgroup>
+              </select>
+            </div>
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">محتوى الرسالة</label>
+              <textarea
+                value={form.content}
+                onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
+                rows={5}
+                placeholder="اكتب رسالتك هنا..."
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-cyan-500 resize-none"
+              />
+            </div>
+            <button onClick={handleSend} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2.5 rounded-xl font-bold transition-all">
+              <Send className="w-4 h-4" /> إرسال
+            </button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'broadcast' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-2xl">
+          <h3 className="text-white font-bold mb-5 flex items-center gap-2"><Users className="w-5 h-5 text-purple-400" /> رسالة جماعية</h3>
+          {sent && <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">✓ تم إرسال الرسالة لجميع المتدربين</div>}
+          <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl mb-4 text-purple-300 text-sm">
+            📢 ستُرسل هذه الرسالة لجميع المتدربين المسجلين ({members.length} متدرب)
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="text-gray-400 text-xs mb-1 block">محتوى الإشعار / الرسالة</label>
+              <textarea
+                value={bcastContent}
+                onChange={e => setBcastContent(e.target.value)}
+                rows={5}
+                placeholder="اكتب محتوى الرسالة الجماعية هنا..."
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm placeholder-gray-500 focus:outline-none focus:border-purple-500 resize-none"
+              />
+            </div>
+            <div className="flex gap-3">
+              <button onClick={handleBroadcast} className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-6 py-2.5 rounded-xl font-bold transition-all">
+                <Bell className="w-4 h-4" /> إرسال للجميع
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== MessagesPage.tsx =====
+import React, { useState } from 'react';
+import { MessageSquare, Send, Users, Plus, Search, CheckCircle } from 'lucide-react';
+import { messages, members } from '../../data/mockData';
+import { toast } from 'sonner';
+
+export default function MessagesPage() {
+  const [tab, setTab] = useState<'inbox' | 'compose' | 'broadcast'>('inbox');
+  const [search, setSearch] = useState('');
+  const [composeData, setComposeData] = useState({ toId: 'm1', content: '' });
+  const [broadcastContent, setBroadcastContent] = useState('');
+
+  const filtered = messages.filter(m => m.fromName.includes(search) || m.content.includes(search) || m.toName.includes(search));
+
+  const handleSend = () => {
+    if (!composeData.content.trim()) { toast.error('أدخل نص الرسالة'); return; }
+    toast.success('تم إرسال الرسالة بنجاح');
+    setComposeData({ toId: 'm1', content: '' });
+    setTab('inbox');
+  };
+
+  const handleBroadcast = () => {
+    if (!broadcastContent.trim()) { toast.error('أدخل نص الإشعار'); return; }
+    toast.success(`تم إرسال الإشعار لـ ${members.length} متدرب`);
+    setBroadcastContent('');
+    setTab('inbox');
+  };
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-white text-2xl font-bold">الرسائل والإشعارات</h1>
+          <p className="text-gray-400 mt-1">{messages.filter(m => !m.read).length} رسائل غير مقروءة</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-slate-800 pb-0">
+        {[
+          { id: 'inbox', label: 'البريد الوارد', count: messages.filter(m => !m.read).length },
+          { id: 'compose', label: 'رسالة جديدة' },
+          { id: 'broadcast', label: 'إشعار جماعي' },
+        ].map(t => (
+          <button key={t.id} onClick={() => setTab(t.id as any)}
+            className={`px-4 py-2.5 text-sm border-b-2 transition-all ${tab === t.id ? 'border-cyan-500 text-cyan-400' : 'border-transparent text-gray-400 hover:text-white'}`}>
+            {t.label}
+            {t.count ? <span className="mr-1 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full">{t.count}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'inbox' && (
+        <div className="space-y-4">
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input type="text" placeholder="بحث في الرسائل..." value={search} onChange={e => setSearch(e.target.value)}
+              className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 pr-10 text-white placeholder-gray-500 text-sm focus:outline-none" />
+          </div>
+          <div className="space-y-3">
+            {filtered.map(msg => (
+              <div key={msg.id} className={`bg-slate-900 border rounded-2xl p-4 transition-all cursor-pointer hover:border-cyan-500/30 ${msg.read ? 'border-slate-800' : 'border-cyan-500/30 bg-cyan-500/5'}`}
+                onClick={() => toast.info('عرض الرسالة')}>
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    {msg.type === 'broadcast' && <Users className="w-4 h-4 text-amber-400" />}
+                    <span className="text-white text-sm font-medium">{msg.fromName}</span>
+                    {!msg.read && <span className="w-2 h-2 bg-cyan-400 rounded-full" />}
+                  </div>
+                  <span className="text-gray-500 text-xs">{msg.date}</span>
+                </div>
+                <div className="text-gray-500 text-xs mb-1">إلى: {msg.toName}</div>
+                <p className="text-gray-300 text-sm">{msg.content}</p>
+                {msg.type === 'broadcast' && (
+                  <span className="inline-block mt-2 text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full">إشعار جماعي</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'compose' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-2xl">
+          <h3 className="text-white font-bold mb-4">إرسال رسالة خاصة</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">إلى</label>
+              <select value={composeData.toId} onChange={e => setComposeData({...composeData, toId: e.target.value})}
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none">
+                {members.map(m => <option key={m.id} value={m.id}>{m.name} — {m.memberNumber}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">الرسالة</label>
+              <textarea rows={5} value={composeData.content} onChange={e => setComposeData({...composeData, content: e.target.value})}
+                placeholder="اكتب رسالتك هنا..."
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 text-sm focus:outline-none resize-none" />
+            </div>
+            <button onClick={handleSend} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition-all">
+              <Send className="w-4 h-4" /> إرسال
+            </button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'broadcast' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-2xl">
+          <h3 className="text-white font-bold mb-2">إرسال إشعار جماعي</h3>
+          <p className="text-gray-400 text-sm mb-4">سيتم إرسال هذا الإشعار لجميع المتدربين ({members.length} متدرب)</p>
+          <div className="space-y-4">
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-center gap-2">
+              <Users className="w-4 h-4 text-amber-400" />
+              <span className="text-amber-400 text-sm">سيتلقى الإشعار {members.length} متدرب</span>
+            </div>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">نص الإشعار</label>
+              <textarea rows={5} value={broadcastContent} onChange={e => setBroadcastContent(e.target.value)}
+                placeholder="اكتب نص الإشعار هنا..."
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 text-sm focus:outline-none resize-none" />
+            </div>
+            <div className="flex gap-3">
+              <button onClick={handleBroadcast} className="flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition-all">
+                <Send className="w-4 h-4" /> إرسال للجميع
+              </button>
+              <button onClick={() => setBroadcastContent('')} className="bg-slate-800 text-gray-300 px-6 py-2.5 rounded-xl text-sm transition-all">مسح</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,380 @@
+
+===== AdminLayout.tsx =====
+import React, { useState } from 'react';
+import { Outlet, NavLink, useNavigate } from 'react-router';
+import { useAuth } from '../../context/AuthContext';
+import amSwimLogo from 'figma:asset/8a4042ba19115cec515629b3fa2c7d21e1169543.png';
+import {
+  LayoutDashboard, Users, CreditCard, QrCode, DollarSign, BarChart2,
+  Building2, UserCheck, BookOpen, MessageSquare, ShoppingBag,
+  Star, ClipboardList, FileText, Settings, LogOut, Menu, X, Bell, ChevronDown,
+  Target, ScrollText, Package
+} from 'lucide-react';
+
+const navItems = [
+  { label: 'لوحة التحكم', icon: LayoutDashboard, path: '/admin' },
+  { label: 'المتدربون', icon: Users, path: '/admin/members' },
+  { label: 'الاشتراكات', icon: CreditCard, path: '/admin/subscriptions' },
+  { label: 'الحضور - QR', icon: QrCode, path: '/admin/attendance' },
+  { label: 'الإدارة المالية', icon: DollarSign, path: '/admin/financial' },
+  { label: 'التحليلات', icon: BarChart2, path: '/admin/analytics' },
+  { label: 'الفروع', icon: Building2, path: '/admin/branches' },
+  { label: 'المدربون', icon: UserCheck, path: '/admin/coaches' },
+  { label: 'مكتبة المهارات', icon: BookOpen, path: '/admin/skills' },
+  { label: 'خطط التدريب', icon: Target, path: '/admin/training-plans' },
+  { label: 'الرسائل', icon: MessageSquare, path: '/admin/messages' },
+  { label: 'المتجر', icon: ShoppingBag, path: '/admin/products' },
+  { label: 'الجودة', icon: Star, path: '/admin/quality' },
+  { label: 'التقارير', icon: FileText, path: '/admin/reports' },
+  { label: 'سجل التدقيق', icon: ScrollText, path: '/admin/audit' },
+];
+
+export default function AdminLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex" dir="rtl">
+      {/* Sidebar overlay */}
+      {sidebarOpen && <div className="fixed inset-0 bg-black/60 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+
+      {/* Sidebar */}
+      <aside className={`fixed top-0 right-0 h-full w-64 bg-slate-900 border-l border-slate-800 z-40 flex flex-col transition-transform duration-300 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
+        <div className="p-4 border-b border-slate-800 flex items-center gap-3">
+          <div className="w-10 h-10 bg-white rounded-xl overflow-hidden flex-shrink-0">
+            <img src={amSwimLogo} alt="AM SWIM" className="w-full h-full object-contain" />
+          </div>
+          <div>
+            <div className="text-white font-bold text-sm">AM SWIM</div>
+            <div className="text-cyan-400 text-xs">لوحة الإدارة</div>
+          </div>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden mr-auto text-gray-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+          {navItems.map(item => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === '/admin'}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all ${
+                  isActive
+                    ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
+                    : 'text-gray-400 hover:bg-slate-800 hover:text-white'
+                }`
+              }
+            >
+              <item.icon className="w-4 h-4 flex-shrink-0" />
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="p-3 border-t border-slate-800">
+          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10 transition-all">
+            <LogOut className="w-4 h-4" />
+            تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <div className="flex-1 lg:mr-64 flex flex-col min-h-screen">
+        {/* Header */}
+        <header className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center gap-3 sticky top-0 z-20">
+          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-gray-400 hover:text-white p-1">
+            <Menu className="w-6 h-6" />
+          </button>
+          <div className="mr-auto flex items-center gap-3">
+            <button
+              onClick={() => setNotifOpen(!notifOpen)}
+              className="relative w-9 h-9 bg-slate-800 rounded-xl flex items-center justify-center text-gray-400 hover:text-white"
+            >
+              <Bell className="w-4 h-4" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
+            </button>
+            <div className="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2">
+              <div className="w-7 h-7 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center">
+                <span className="text-white text-xs font-bold">م</span>
+              </div>
+              <span className="text-white text-sm hidden sm:block">{user?.name}</span>
+            </div>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main className="flex-1 p-4 lg:p-6 overflow-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+===== Analytics.tsx =====
+import React, { useState } from 'react';
+import { TrendingUp, Users, AlertTriangle, Activity } from 'lucide-react';
+import {
+  AreaChart, Area, BarChart, Bar, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Cell
+} from 'recharts';
+import { monthlyGrowth, weeklyHeatmap, levelDistribution, subscriptions, members, coaches } from '../../data/mockData';
+
+const heatColors = (value: number) => {
+  if (value >= 30) return '#0e7490';
+  if (value >= 25) return '#0891b2';
+  if (value >= 20) return '#06b6d4';
+  if (value >= 15) return '#22d3ee';
+  if (value >= 10) return '#67e8f9';
+  return '#cffafe';
+};
+
+const timeSlots = ['6-8', '8-10', '10-12', '12-14', '14-16', '16-18', '18-20'];
+
+export default function AnalyticsPage() {
+  const [tab, setTab] = useState<'growth' | 'heatmap' | 'performance' | 'predictions'>('growth');
+
+  const churnRate = ((subscriptions.filter(s => s.status === 'expired').length / subscriptions.length) * 100).toFixed(1);
+  const retentionRate = (100 - Number(churnRate)).toFixed(1);
+  const avgSessionsPerMember = (subscriptions.reduce((a, s) => a + s.sessionsUsed, 0) / members.length).toFixed(1);
+
+  // Revenue per coach
+  const coachPerformance = coaches.map(coach => ({
+    name: coach.name.split(' ')[0],
+    sessions: coach.sessionsCount,
+    rating: coach.rating,
+    members: members.filter(m => {
+      const sub = subscriptions.find(s => s.id === m.subscriptionId);
+      return sub?.coachId === coach.id;
+    }).length,
+  }));
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-xl font-bold">التحليلات المتقدمة</h1>
+        <p className="text-gray-400 text-sm">تحليلات شاملة لأداء الأكاديمية</p>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { title: 'معدل التسرب', value: `${churnRate}%`, sub: 'Churn Rate', color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
+          { title: 'معدل الاستبقاء', value: `${retentionRate}%`, sub: 'Retention Rate', color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
+          { title: 'متوسط الحصص', value: avgSessionsPerMember, sub: 'لكل متدرب', color: 'text-cyan-400', bg: 'bg-cyan-500/10 border-cyan-500/20' },
+          { title: 'نمو هذا الشهر', value: '+10%', sub: 'مقارنة بالشهر الماضي', color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+        ].map((kpi, i) => (
+          <div key={i} className={`bg-slate-900 border rounded-2xl p-4 ${kpi.bg}`}>
+            <p className="text-gray-400 text-sm">{kpi.title}</p>
+            <p className={`text-2xl font-bold mt-1 ${kpi.color}`}>{kpi.value}</p>
+            <p className="text-gray-500 text-xs mt-0.5">{kpi.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl w-fit flex-wrap">
+        {[['growth', 'النمو'], ['heatmap', 'خريطة الذروة'], ['performance', 'الأداء'], ['predictions', 'التنبؤات']].map(([t, l]) => (
+          <button key={t} onClick={() => setTab(t as any)} className={`px-4 py-2 rounded-lg text-sm transition-all ${tab === t ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400 hover:text-white'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'growth' && (
+        <div className="space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">نمو المشتركين شهرياً</h3>
+            <ResponsiveContainer width="100%" height={280}>
+              <AreaChart data={monthlyGrowth}>
+                <defs>
+                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.4}/>
+                    <stop offset="95%" stopColor="#22d3ee" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12 }} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} />
+                <Area type="monotone" dataKey="members" stroke="#22d3ee" fill="url(#g1)" name="المشتركون" strokeWidth={2.5} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">الإيرادات الشهرية</h3>
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={monthlyGrowth}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12 }} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} formatter={(v: any) => [`${v.toLocaleString()} ج.م`, 'الإيراد']} />
+                <Bar dataKey="revenue" fill="#0ea5e9" name="الإيراد" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {tab === 'heatmap' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-2">خريطة الحرارة — أوقات الذروة الأسبوعية</h3>
+          <p className="text-gray-400 text-sm mb-5">عدد المتدربين في كل وقت خلال الأسبوع</p>
+          <div className="overflow-x-auto">
+            <div className="min-w-[600px]">
+              {/* Header */}
+              <div className="flex gap-1 mb-1">
+                <div className="w-20 flex-shrink-0" />
+                {timeSlots.map(slot => (
+                  <div key={slot} className="flex-1 text-center text-gray-400 text-xs py-1">{slot}</div>
+                ))}
+              </div>
+              {/* Rows */}
+              {weeklyHeatmap.map(row => (
+                <div key={row.day} className="flex gap-1 mb-1">
+                  <div className="w-20 flex-shrink-0 text-gray-300 text-sm flex items-center">{row.day}</div>
+                  {timeSlots.map(slot => {
+                    const val = (row as any)[slot] || 0;
+                    return (
+                      <div
+                        key={slot}
+                        className="flex-1 h-10 rounded-lg flex items-center justify-center text-xs font-bold text-slate-900 transition-all hover:scale-105"
+                        style={{ backgroundColor: heatColors(val) }}
+                        title={`${row.day} ${slot}: ${val} متدرب`}
+                      >
+                        {val}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* Legend */}
+          <div className="flex items-center gap-2 mt-4">
+            <span className="text-gray-400 text-xs">أقل ازدحاماً</span>
+            {['#cffafe', '#67e8f9', '#22d3ee', '#06b6d4', '#0891b2', '#0e7490'].map(c => (
+              <div key={c} className="w-8 h-4 rounded" style={{ backgroundColor: c }} />
+            ))}
+            <span className="text-gray-400 text-xs">أكثر ازدحاماً</span>
+          </div>
+        </div>
+      )}
+
+      {tab === 'performance' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-4">أداء المدربين</h3>
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={coachPerformance} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis type="number" tick={{ fill: '#64748b', fontSize: 11 }} />
+                  <YAxis dataKey="name" type="category" tick={{ fill: '#64748b', fontSize: 11 }} width={60} />
+                  <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '8px', color: '#fff' }} />
+                  <Bar dataKey="sessions" fill="#22d3ee" name="الحصص" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-4">تقييمات المدربين</h3>
+              <div className="space-y-4">
+                {coachPerformance.map((c, i) => (
+                  <div key={i}>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-white text-sm">{coaches[i].name}</span>
+                      <span className="text-yellow-400 text-sm font-bold">⭐ {c.rating}</span>
+                    </div>
+                    <div className="w-full bg-slate-800 rounded-full h-2">
+                      <div className="bg-yellow-400 h-2 rounded-full" style={{ width: `${(c.rating / 5) * 100}%` }} />
+                    </div>
+                    <p className="text-gray-500 text-xs mt-1">{c.members} متدرب — {c.sessions} حصة</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'predictions' && (
+        <div className="space-y-4">
+          <div className="bg-slate-900 border border-amber-500/30 rounded-2xl p-5">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 bg-amber-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-amber-400" />
+              </div>
+              <div>
+                <h3 className="text-white font-bold">تنبؤات الازدحام</h3>
+                <p className="text-gray-400 text-sm">توقعات مبنية على البيانات الحالية</p>
+              </div>
+            </div>
+            <div className="space-y-3">
+              {[
+                { time: 'الإثنين 8-10 صباحاً', level: 'مرتفع جداً', pct: 95, color: 'bg-red-500', textColor: 'text-red-400' },
+                { time: 'الثلاثاء 16-18 مساءً', level: 'مرتفع', pct: 80, color: 'bg-amber-500', textColor: 'text-amber-400' },
+                { time: 'الأربعاء 8-10 صباحاً', level: 'متوسط', pct: 65, color: 'bg-yellow-500', textColor: 'text-yellow-400' },
+                { time: 'الخميس 12-14 ظهراً', level: 'منخفض', pct: 30, color: 'bg-emerald-500', textColor: 'text-emerald-400' },
+              ].map((pred, i) => (
+                <div key={i} className="flex items-center gap-4">
+                  <span className="text-gray-300 text-sm w-36 flex-shrink-0">{pred.time}</span>
+                  <div className="flex-1 bg-slate-800 rounded-full h-2">
+                    <div className={`${pred.color} h-2 rounded-full transition-all`} style={{ width: `${pred.pct}%` }} />
+                  </div>
+                  <span className={`text-sm font-medium ${pred.textColor} w-24 text-left`}>{pred.level}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-slate-900 border border-cyan-500/30 rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-3">توصيات تشغيلية</h3>
+              <div className="space-y-3">
+                {[
+                  '🔴 فتح مجموعة إضافية للمبتدئين — الطلب يتجاوز الطاقة',
+                  '🟡 إضافة مدرب جديد لفرع المعادي',
+                  '🟢 التوقت المثالي للعروض الترويجية: الخميس والجمعة',
+                  '🔵 معدل تجديد الاشتراكات: 68% — يمكن تحسينه بحملة تذكير',
+                ].map((tip, i) => (
+                  <div key={i} className="p-3 bg-slate-800/50 rounded-xl text-gray-300 text-sm">{tip}</div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <h3 className="text-white font-bold mb-3">توقعات الشهر القادم</h3>
+              <div className="space-y-3">
+                {[
+                  { label: 'عدد المشتركين المتوقع', value: '88', change: '+13%', pos: true },
+                  { label: 'الإيراد المتوقع', value: '102,000 ج.م', change: '+12%', pos: true },
+                  { label: 'اشتراكات قد تنتهي', value: '12', change: 'تحتاج تجديد', pos: null },
+                  { label: 'اشتراكات مجمدة', value: '3', change: 'مراجعة', pos: null },
+                ].map((item, i) => (
+                  <div key={i} className="flex justify-between items-center p-3 bg-slate-800/50 rounded-xl">
+                    <span className="text-gray-400 text-sm">{item.label}</span>
+                    <div className="text-right">
+                      <span className="text-white font-bold text-sm">{item.value}</span>
+                      <span className={`text-xs block ${item.pos === true ? 'text-emerald-400' : item.pos === false ? 'text-red-400' : 'text-amber-400'}`}>{item.change}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

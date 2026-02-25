@@ -1,0 +1,407 @@
+
+===== Reports.tsx =====
+import React, { useState } from 'react';
+import { FileText, Download, Filter, Calendar } from 'lucide-react';
+import { members, subscriptions, financialRecords, attendanceRecords, branches } from '../../data/mockData';
+
+const reportTypes = [
+  { id: 'members', name: 'تقرير المتدربين', desc: 'قائمة كاملة بجميع المتدربين وبياناتهم', icon: '👥' },
+  { id: 'subscriptions', name: 'تقرير الاشتراكات', desc: 'تفاصيل جميع الاشتراكات والحصص', icon: '📋' },
+  { id: 'financial', name: 'التقرير المالي', desc: 'الإيرادات والمصروفات وصافي الربح', icon: '💰' },
+  { id: 'attendance', name: 'تقرير الحضور', desc: 'سجل حضور المتدربين', icon: '✅' },
+  { id: 'debtors', name: 'تقرير المتأخرين', desc: 'المتدربون الذين لم يكملوا دفعاتهم', icon: '⚠️' },
+  { id: 'expiring', name: 'الاشتراكات المنتهية قريباً', desc: 'اشتراكات ستنتهي خلال 30 يوماً', icon: '⏰' },
+];
+
+export default function ReportsPage() {
+  const [selectedReport, setSelectedReport] = useState('members');
+  const [filterBranch, setFilterBranch] = useState('');
+  const [generated, setGenerated] = useState(false);
+
+  const totalIncome = financialRecords.filter(r => r.type === 'income').reduce((a, r) => a + r.amount, 0);
+  const totalExpense = financialRecords.filter(r => r.type === 'expense').reduce((a, r) => a + r.amount, 0);
+  const debtors = subscriptions.filter(s => s.amountPaid < s.totalAmount);
+  const expiring = subscriptions.filter(s => s.status === 'active' && s.endDate <= '2025-03-20');
+
+  const handleGenerate = () => {
+    setGenerated(true);
+    setTimeout(() => setGenerated(false), 3000);
+  };
+
+  const renderPreview = () => {
+    switch (selectedReport) {
+      case 'members':
+        const filteredMembers = filterBranch ? members.filter(m => m.branchId === filterBranch) : members;
+        return (
+          <div>
+            <p className="text-gray-400 text-sm mb-4">إجمالي: {filteredMembers.length} متدرب</p>
+            <div className="space-y-2">
+              {filteredMembers.slice(0, 8).map(m => (
+                <div key={m.id} className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl">
+                  <span className="text-xl">{m.avatar}</span>
+                  <div className="flex-1">
+                    <p className="text-white text-sm">{m.name}</p>
+                    <p className="text-gray-500 text-xs">{m.memberNumber} — {m.level}</p>
+                  </div>
+                  <p className="text-gray-400 text-xs">{branches.find(b => b.id === m.branchId)?.name}</p>
+                </div>
+              ))}
+              {filteredMembers.length > 8 && <p className="text-gray-500 text-sm text-center">... و {filteredMembers.length - 8} آخرين</p>}
+            </div>
+          </div>
+        );
+      case 'financial':
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="p-4 bg-emerald-500/10 rounded-xl text-center">
+                <p className="text-emerald-400 font-bold text-lg">{totalIncome.toLocaleString()} ج.م</p>
+                <p className="text-gray-400 text-xs">إجمالي الإيرادات</p>
+              </div>
+              <div className="p-4 bg-red-500/10 rounded-xl text-center">
+                <p className="text-red-400 font-bold text-lg">{totalExpense.toLocaleString()} ج.م</p>
+                <p className="text-gray-400 text-xs">إجمالي المصروفات</p>
+              </div>
+              <div className="p-4 bg-cyan-500/10 rounded-xl text-center">
+                <p className="text-cyan-400 font-bold text-lg">{(totalIncome - totalExpense).toLocaleString()} ج.م</p>
+                <p className="text-gray-400 text-xs">صافي الربح</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {financialRecords.slice(0, 6).map(r => (
+                <div key={r.id} className="flex items-center justify-between p-3 bg-slate-800/50 rounded-xl text-sm">
+                  <span className="text-gray-300">{r.description}</span>
+                  <span className={r.type === 'income' ? 'text-emerald-400' : 'text-red-400'}>
+                    {r.type === 'income' ? '+' : '-'}{r.amount.toLocaleString()} ج.م
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      case 'debtors':
+        return (
+          <div>
+            <p className="text-gray-400 text-sm mb-4">{debtors.length} اشتراكات بها متأخرات</p>
+            <div className="space-y-2">
+              {debtors.map(sub => {
+                const member = members.find(m => m.id === sub.memberId);
+                return (
+                  <div key={sub.id} className="flex items-center justify-between p-3 bg-amber-500/10 rounded-xl border border-amber-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">{member?.avatar}</span>
+                      <div>
+                        <p className="text-white text-sm">{member?.name}</p>
+                        <p className="text-gray-400 text-xs">مدفوع: {sub.amountPaid} / {sub.totalAmount} ج.م</p>
+                      </div>
+                    </div>
+                    <span className="text-amber-400 font-bold">{sub.totalAmount - sub.amountPaid} ج.م</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      case 'expiring':
+        return (
+          <div>
+            <p className="text-gray-400 text-sm mb-4">{expiring.length} اشتراكات ستنتهي قريباً</p>
+            <div className="space-y-2">
+              {expiring.map(sub => {
+                const member = members.find(m => m.id === sub.memberId);
+                return (
+                  <div key={sub.id} className="flex items-center justify-between p-3 bg-orange-500/10 rounded-xl border border-orange-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">{member?.avatar}</span>
+                      <p className="text-white text-sm">{member?.name}</p>
+                    </div>
+                    <span className="text-orange-400 text-sm">تنتهي: {sub.endDate}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      default:
+        return <div className="text-center py-8 text-gray-500">اختر نوع التقرير وانقر على "إنشاء التقرير"</div>;
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-white text-xl font-bold">التقارير</h1>
+        <p className="text-gray-400 text-sm">إنشاء وتصدير التقارير بصيغ متعددة</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Report types */}
+        <div className="space-y-2">
+          <h3 className="text-white font-bold text-sm mb-3">اختر نوع التقرير</h3>
+          {reportTypes.map(rt => (
+            <div
+              key={rt.id}
+              onClick={() => setSelectedReport(rt.id)}
+              className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border ${selectedReport === rt.id ? 'border-cyan-500/50 bg-cyan-500/10' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}
+            >
+              <span className="text-2xl">{rt.icon}</span>
+              <div>
+                <p className="text-white text-sm font-medium">{rt.name}</p>
+                <p className="text-gray-500 text-xs">{rt.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Preview & options */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Options */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <select value={filterBranch} onChange={e => setFilterBranch(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-gray-300 text-sm focus:outline-none">
+                <option value="">كل الفروع</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+              <button onClick={handleGenerate} className="flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all">
+                <FileText className="w-4 h-4" /> إنشاء التقرير
+              </button>
+              {generated && (
+                <>
+                  <button className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+                    <Download className="w-4 h-4" /> PDF
+                  </button>
+                  <button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-sm transition-all">
+                    <Download className="w-4 h-4" /> Excel
+                  </button>
+                </>
+              )}
+            </div>
+            {generated && <p className="text-emerald-400 text-sm mt-2">✓ تم إنشاء التقرير بنجاح</p>}
+          </div>
+
+          {/* Preview */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">معاينة التقرير</h3>
+            {renderPreview()}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== ReportsPage.tsx =====
+import React, { useState } from 'react';
+import { FileText, Download, Calendar, Filter, CheckCircle, FileSpreadsheet } from 'lucide-react';
+import { toast } from 'sonner';
+
+const reportTypes = [
+  {
+    id: 'members',
+    title: 'تقرير المتدربين',
+    description: 'بيانات جميع المتدربين مع مستوياتهم واشتراكاتهم',
+    icon: '👥',
+    color: 'from-cyan-600 to-cyan-500',
+    fields: ['الاسم', 'رقم العضوية', 'المستوى', 'حالة الاشتراك', 'تاريخ الانضمام'],
+  },
+  {
+    id: 'financial',
+    title: 'التقرير المالي',
+    description: 'ملخص الإيرادات والمصروفات وصافي الأرباح',
+    icon: '💰',
+    color: 'from-emerald-600 to-emerald-500',
+    fields: ['التاريخ', 'النوع', 'الفئة', 'المبلغ', 'طريقة الدفع'],
+  },
+  {
+    id: 'attendance',
+    title: 'تقرير الحضور',
+    description: 'سجل الحضور والغياب لجميع المتدربين',
+    icon: '📋',
+    color: 'from-violet-600 to-violet-500',
+    fields: ['المتدرب', 'التاريخ', 'الوقت', 'المدرب', 'الحالة'],
+  },
+  {
+    id: 'coaches',
+    title: 'تقرير المدربين',
+    description: 'أداء وتقييمات المدربين',
+    icon: '🏊',
+    color: 'from-blue-600 to-blue-500',
+    fields: ['المدرب', 'متوسط التقييم', 'عدد الحصص', 'الفرع'],
+  },
+  {
+    id: 'subscriptions',
+    title: 'تقرير الاشتراكات',
+    description: 'تفاصيل جميع الاشتراكات والمدفوعات',
+    icon: '🎫',
+    color: 'from-amber-600 to-amber-500',
+    fields: ['المتدرب', 'الباقة', 'تاريخ البداية', 'تاريخ النهاية', 'المبلغ'],
+  },
+  {
+    id: 'quality',
+    title: 'تقرير الجودة',
+    description: 'الشكاوى والتقييمات ومؤشرات الجودة',
+    icon: '⭐',
+    color: 'from-pink-600 to-pink-500',
+    fields: ['المتدرب', 'الموضوع', 'التاريخ', 'الحالة'],
+  },
+];
+
+export default function ReportsPage() {
+  const [selectedReport, setSelectedReport] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState('2025-02-01');
+  const [dateTo, setDateTo] = useState('2025-02-28');
+  const [branchFilter, setBranchFilter] = useState('الكل');
+  const [format, setFormat] = useState<'excel' | 'pdf'>('excel');
+  const [generating, setGenerating] = useState(false);
+
+  const report = reportTypes.find(r => r.id === selectedReport);
+
+  const handleGenerate = () => {
+    if (!selectedReport) { toast.error('اختر نوع التقرير أولاً'); return; }
+    setGenerating(true);
+    setTimeout(() => {
+      setGenerating(false);
+      toast.success(`✓ تم تصدير ${report?.title} بصيغة ${format === 'excel' ? 'Excel' : 'PDF'} بنجاح!`);
+    }, 1500);
+  };
+
+  // Sample report data preview
+  const previewData = {
+    members: [
+      { الاسم: 'يوسف محمد', 'رقم العضوية': 'AMS-001', المستوى: 'مبتدئ', الحالة: 'نشط' },
+      { الاسم: 'ريم سامي', 'رقم العضوية': 'AMS-002', المستوى: 'متوسط', الحالة: 'نشط' },
+      { الاسم: 'كريم عادل', 'رقم العضوية': 'AMS-003', المستوى: 'مبتدئ', الحالة: 'نشط' },
+    ],
+    financial: [
+      { التاريخ: '2025-02-01', النوع: 'إيراد', الفئة: 'اشتراكات', المبلغ: '1100 ج', 'طريقة الدفع': 'نقدي' },
+      { التاريخ: '2025-02-01', النوع: 'مصروف', الفئة: 'رواتب', المبلغ: '5000 ج', 'طريقة الدفع': 'تحويل' },
+    ],
+  };
+
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div>
+        <h1 className="text-white text-2xl font-bold">التقارير والتصدير</h1>
+        <p className="text-gray-400 mt-1">تصدير التقارير بصيغة Excel أو PDF مع دعم العربية الكاملة</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Report Types */}
+        <div className="lg:col-span-2">
+          <h3 className="text-white font-bold mb-4">اختر نوع التقرير</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {reportTypes.map(r => (
+              <div key={r.id} onClick={() => setSelectedReport(r.id)}
+                className={`bg-slate-900 border rounded-2xl p-4 cursor-pointer transition-all hover:border-cyan-500/40 ${selectedReport === r.id ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-800'}`}>
+                <div className="flex items-start gap-3">
+                  <span className="text-3xl">{r.icon}</span>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-white font-medium text-sm">{r.title}</h4>
+                      {selectedReport === r.id && <CheckCircle className="w-4 h-4 text-cyan-400" />}
+                    </div>
+                    <p className="text-gray-400 text-xs mt-1">{r.description}</p>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {r.fields.slice(0, 3).map(f => (
+                        <span key={f} className="text-xs bg-slate-800 text-gray-400 px-1.5 py-0.5 rounded">{f}</span>
+                      ))}
+                      {r.fields.length > 3 && <span className="text-xs text-gray-500">+{r.fields.length - 3}</span>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Settings & Generate */}
+        <div className="space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 className="text-white font-bold mb-4">إعدادات التصدير</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">من تاريخ</label>
+                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">إلى تاريخ</label>
+                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-1">الفرع</label>
+                <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none">
+                  <option value="الكل">كل الفروع</option>
+                  <option value="b1">فرع المعادي</option>
+                  <option value="b2">فرع المهندسين</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-400 text-xs mb-2">صيغة التصدير</label>
+                <div className="flex gap-2">
+                  <button onClick={() => setFormat('excel')} className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm transition-all ${format === 'excel' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-gray-400'}`}>
+                    <FileSpreadsheet className="w-4 h-4" /> Excel
+                  </button>
+                  <button onClick={() => setFormat('pdf')} className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm transition-all ${format === 'pdf' ? 'bg-red-600 text-white' : 'bg-slate-800 text-gray-400'}`}>
+                    <FileText className="w-4 h-4" /> PDF
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button onClick={handleGenerate} disabled={generating}
+              className="w-full mt-4 flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white py-3 rounded-xl font-medium transition-all disabled:opacity-60">
+              {generating ? (
+                <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> جارٍ التصدير...</>
+              ) : (
+                <><Download className="w-4 h-4" /> تصدير التقرير</>
+              )}
+            </button>
+          </div>
+
+          {report && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <h4 className="text-white text-sm font-medium mb-2">الحقول المُصدَّرة</h4>
+              <div className="space-y-1">
+                {report.fields.map(f => (
+                  <div key={f} className="flex items-center gap-2 text-sm">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-gray-300">{f}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Preview Table */}
+      {selectedReport && (previewData as any)[selectedReport] && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 className="text-white font-bold mb-4">معاينة البيانات</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-800">
+                  {Object.keys((previewData as any)[selectedReport][0]).map(key => (
+                    <th key={key} className="px-4 py-2 text-right text-gray-400">{key}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(previewData as any)[selectedReport].map((row: any, i: number) => (
+                  <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/50">
+                    {Object.values(row).map((val: any, j) => (
+                      <td key={j} className="px-4 py-2 text-gray-300">{val}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-gray-500 text-xs mt-3">* هذه معاينة للبيانات — التقرير الكامل سيحتوي على جميع السجلات</p>
+        </div>
+      )}
+    </div>
+  );
+}
